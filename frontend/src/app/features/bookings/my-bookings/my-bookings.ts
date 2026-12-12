@@ -3,11 +3,11 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { AuthService } from '../core/auth.service';
-import { BookingService } from '../core/booking.service';
-import { PaymentService } from '../core/payment.service';
-import { Booking, RazorpaySuccess } from '../core/models';
-import { extractError } from '../core/http-error';
+import { AuthService } from '@core/auth/auth.service';
+import { BookingService } from '@features/bookings/booking.service';
+import { PaymentService } from '@features/bookings/payment.service';
+import { Booking, RazorpaySuccess } from '@shared/models';
+import { extractError } from '@core/http/http-error';
 
 @Component({
   selector: 'app-my-bookings',

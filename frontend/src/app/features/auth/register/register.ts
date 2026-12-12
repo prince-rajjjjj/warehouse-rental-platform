@@ -6,9 +6,9 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { AuthService } from '../core/auth.service';
-import { extractError } from '../core/http-error';
-import { UserRole } from '../core/models';
+import { AuthService } from '@core/auth/auth.service';
+import { extractError } from '@core/http/http-error';
+import { UserRole } from '@shared/models';
 
 @Component({
   selector: 'app-register',

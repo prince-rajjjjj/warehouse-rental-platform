@@ -3,9 +3,9 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { OwnerWarehouseService } from '../core/owner-warehouse.service';
-import { OwnerWarehouse } from '../core/models';
-import { extractError } from '../core/http-error';
+import { OwnerWarehouseService } from '@features/owner/owner-warehouse.service';
+import { OwnerWarehouse } from '@shared/models';
+import { extractError } from '@core/http/http-error';
 
 @Component({
   selector: 'app-owner-dashboard',

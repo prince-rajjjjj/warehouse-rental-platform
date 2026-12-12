@@ -1,5 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import { environment } from '../../environments/environment';
+import { environment } from '@env/environment';
 
 @Pipe({ name: 'imageUrl' })
 export class ImageUrlPipe implements PipeTransform {

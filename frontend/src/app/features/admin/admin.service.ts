@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
-import { AdminWarehouse } from './models';
+import { environment } from '@env/environment';
+import { AdminWarehouse } from '@shared/models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {

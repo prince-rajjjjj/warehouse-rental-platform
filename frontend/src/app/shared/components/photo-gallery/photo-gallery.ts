@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { ImageUrlPipe } from '../core/image-url.pipe';
+import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
 
 interface GalleryData {
   urls: string[];

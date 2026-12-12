@@ -3,10 +3,10 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { Observable } from 'rxjs';
-import { AdminService } from '../core/admin.service';
-import { ImageUrlPipe } from '../core/image-url.pipe';
-import { AdminWarehouse } from '../core/models';
-import { extractError } from '../core/http-error';
+import { AdminService } from '@features/admin/admin.service';
+import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
+import { AdminWarehouse } from '@shared/models';
+import { extractError } from '@core/http/http-error';
 
 @Component({
   selector: 'app-admin-warehouses',

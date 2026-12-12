@@ -1,15 +1,14 @@
-import { PhotoGallery } from './photo-gallery';
+import { PhotoGallery } from '@shared/components/photo-gallery/photo-gallery';
 import { CurrencyPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { AuthService } from '../core/auth.service';
-import { WarehouseService } from '../core/warehouse.service';
-import { PublicWarehouse } from '../core/models';
-import { extractError } from '../core/http-error';
-import { BookingPanel } from './booking-panel';
-import { ImageUrlPipe } from '../core/image-url.pipe';
+import { AuthService } from '@core/auth/auth.service';
+import { WarehouseService } from '@features/warehouses/warehouse.service';
+import { PublicWarehouse } from '@shared/models';
+import { extractError } from '@core/http/http-error';
+import { BookingPanel } from '@features/bookings/booking-panel/booking-panel';
 
 @Component({
   selector: 'app-warehouse-details',
@@ -19,7 +18,6 @@ import { ImageUrlPipe } from '../core/image-url.pipe';
     MatCardModule,
     MatButtonModule,
     BookingPanel,
-    ImageUrlPipe,
     PhotoGallery,
   ],
   template: `

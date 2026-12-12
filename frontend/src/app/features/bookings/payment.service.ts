@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
-import { OrderInfo, RazorpaySuccess, User, VerifyPaymentRequest } from './models';
+import { environment } from '@env/environment';
+import { OrderInfo, RazorpaySuccess, User, VerifyPaymentRequest } from '@shared/models';
 
 // Tells TypeScript that "Razorpay" exists (it is added by checkout.js).
 declare const Razorpay: any;

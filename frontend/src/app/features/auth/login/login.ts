@@ -5,8 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { AuthService } from '../core/auth.service';
-import { extractError } from '../core/http-error';
+import { AuthService } from '@core/auth/auth.service';
+import { extractError } from '@core/http/http-error';
 
 @Component({
   selector: 'app-login',

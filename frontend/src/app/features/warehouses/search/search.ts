@@ -8,10 +8,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
-import { WarehouseService } from '../core/warehouse.service';
-import { PublicWarehouse, WarehouseType } from '../core/models';
-import { extractError } from '../core/http-error';
-import { ImageUrlPipe } from '../core/image-url.pipe';
+import { WarehouseService } from '@features/warehouses/warehouse.service';
+import { PublicWarehouse, WarehouseType } from '@shared/models';
+import { extractError } from '@core/http/http-error';
+import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
 
 @Component({
   selector: 'app-search',

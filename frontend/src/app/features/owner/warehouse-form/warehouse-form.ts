@@ -6,11 +6,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { OwnerWarehouseService } from '../core/owner-warehouse.service';
-import { WarehouseRequest, WarehouseType, WarehouseImage } from '../core/models';
-import { extractError } from '../core/http-error';
+import { OwnerWarehouseService } from '@features/owner/owner-warehouse.service';
+import { WarehouseRequest, WarehouseType, WarehouseImage } from '@shared/models';
+import { extractError } from '@core/http/http-error';
 import { firstValueFrom } from 'rxjs';
-import { ImageUrlPipe } from '../core/image-url.pipe';
+import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
 
 @Component({
   selector: 'app-warehouse-form',

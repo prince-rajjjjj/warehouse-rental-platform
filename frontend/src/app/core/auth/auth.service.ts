@@ -2,8 +2,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
-import { environment } from '../../environments/environment';
-import { AuthResponse, LoginRequest, RegisterRequest, User, UserRole } from './models';
+import { environment } from '@env/environment';
+import { AuthResponse, LoginRequest, RegisterRequest, User, UserRole } from '@shared/models';
 
 const TOKEN_KEY = 'wh_token';
 const EXPIRES_KEY = 'wh_expires';

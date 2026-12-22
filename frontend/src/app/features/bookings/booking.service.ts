@@ -19,4 +19,8 @@ export class BookingService {
   cancel(id: number) {
     return this.http.post<void>(`${this.baseUrl}/${id}/cancel`, {});
   }
+
+  getForOwner() {
+    return this.http.get<Booking[]>(`${environment.apiUrl}/owner/bookings`);
+  }
 }

@@ -14,6 +14,7 @@ import { AuthService } from '@core/auth/auth.service';
       @if (auth.user(); as user) {
         @if (user.role === 'Owner') {
           <a mat-button routerLink="/owner">My warehouses</a>
+          <a mat-button routerLink="/owner/bookings">Bookings</a>
         }
         @if (user.role === 'Admin') {
           <a mat-button routerLink="/admin">Approvals</a>

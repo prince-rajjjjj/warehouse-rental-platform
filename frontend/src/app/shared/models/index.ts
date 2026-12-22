@@ -96,7 +96,7 @@ export interface AdminWarehouse extends OwnerWarehouse {
 
 export interface UnavailableRange {
   start: string; // "2026-12-10"
-  end: string;   // exclusive: the checkout day
+  end: string; // exclusive: the checkout day
 }
 
 export interface CreateBookingRequest {
@@ -117,6 +117,9 @@ export interface Booking {
   status: string;
   holdExpiresAt: string | null;
   createdAt: string;
+  renterName?: string | null;
+  renterEmail?: string | null;
+  renterPhone?: string | null;
 }
 
 export interface OrderInfo {

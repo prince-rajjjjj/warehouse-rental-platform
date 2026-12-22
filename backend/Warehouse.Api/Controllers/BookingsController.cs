@@ -120,6 +120,8 @@ public class BookingsController : ControllerBase
             WarehouseTitle = b.WarehouseListing.Title,
             WarehouseCity = b.WarehouseListing.City,
             RenterName = b.Renter?.Name,
+            RenterEmail = b.Status == BookingStatus.Confirmed ? b.Renter?.Email : null,
+            RenterPhone = b.Status == BookingStatus.Confirmed ? b.Renter?.Phone : null,
             StartDate = b.StartDate,
             EndDate = b.EndDate,
             Days = BookingRules.Days(b.StartDate, b.EndDate),

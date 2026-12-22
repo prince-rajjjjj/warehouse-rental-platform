@@ -9,7 +9,9 @@ export const routes: Routes = [
   {
     path: 'warehouse/:id',
     loadComponent: () =>
-      import('@features/warehouses/warehouse-details/warehouse-details').then((m) => m.WarehouseDetails),
+      import('@features/warehouses/warehouse-details/warehouse-details').then(
+        (m) => m.WarehouseDetails,
+      ),
   },
   {
     path: 'login',
@@ -25,6 +27,12 @@ export const routes: Routes = [
     path: 'owner',
     loadComponent: () =>
       import('@features/owner/owner-dashboard/owner-dashboard').then((m) => m.OwnerDashboard),
+    canActivate: [authGuard, roleGuard('Owner')],
+  },
+  {
+    path: 'owner/bookings',
+    loadComponent: () =>
+      import('@features/owner/owner-bookings/owner-bookings').then((m) => m.OwnerBookings),
     canActivate: [authGuard, roleGuard('Owner')],
   },
   {

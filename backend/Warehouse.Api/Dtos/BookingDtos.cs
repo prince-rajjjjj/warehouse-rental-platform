@@ -19,6 +19,8 @@ public class BookingDto
     public string WarehouseTitle { get; set; } = string.Empty;
     public string WarehouseCity { get; set; } = string.Empty;
     public string? RenterName { get; set; }
+    public string? RenterEmail { get; set; }
+    public string? RenterPhone { get; set; }
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public int Days { get; set; }

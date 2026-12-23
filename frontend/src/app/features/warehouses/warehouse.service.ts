@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '@env/environment';
-import { PagedResult, PublicWarehouse, UnavailableRange, WarehouseSearchQuery } from '@shared/models';
+import { PagedResult, PublicWarehouse, Review, UnavailableRange, WarehouseSearchQuery } from '@shared/models';
 
 @Injectable({ providedIn: 'root' })
 export class WarehouseService {
@@ -27,4 +27,8 @@ export class WarehouseService {
   getAvailability(id: number) {
     return this.http.get<UnavailableRange[]>(`${this.baseUrl}/${id}/availability`);
   }
+
+  getReviews(id: number) {
+  return this.http.get<Review[]>(`${this.baseUrl}/${id}/reviews`);
+}
 }

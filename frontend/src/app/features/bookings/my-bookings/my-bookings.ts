@@ -1,3 +1,6 @@
+import { MatDialog } from '@angular/material/dialog';
+import { StarRating } from '@shared/components/star-rating/star-rating';
+import { ReviewDialog } from '../review-dialog/review-dialog';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -11,7 +14,7 @@ import { extractError } from '@core/http/http-error';
 
 @Component({
   selector: 'app-my-bookings',
-  imports: [RouterLink, CurrencyPipe, DatePipe, MatCardModule, MatButtonModule],
+  imports: [RouterLink, CurrencyPipe, DatePipe, MatCardModule, MatButtonModule, StarRating],
   template: `
     <div class="page">
       <h1>My bookings</h1>
@@ -50,8 +53,20 @@ import { extractError } from '@core/http/http-error';
                   <button mat-flat-button [disabled]="payingId() !== null" (click)="pay(b)">
                     {{ payingId() === b.id ? 'Processing...' : 'Pay now' }}
                   </button>
-                  <button mat-button [disabled]="payingId() !== null" (click)="cancel(b)">Cancel</button>
+                  <button mat-button [disabled]="payingId() !== null" (click)="cancel(b)">
+                    Cancel
+                  </button>
                 </mat-card-actions>
+              }
+              @if (b.canReview) {
+                <mat-card-actions>
+                  <button mat-stroked-button (click)="review(b)">Write a review</button>
+                </mat-card-actions>
+              } @else if (b.reviewRating) {
+                <mat-card-content>
+                  <span class="muted">Your review:</span>
+                  <app-star-rating [value]="b.reviewRating" />
+                </mat-card-content>
               }
             </mat-card>
           }
@@ -60,23 +75,58 @@ import { extractError } from '@core/http/http-error';
     </div>
   `,
   styles: `
-    .page { padding: 24px 16px; max-width: 800px; margin: 0 auto; }
-    .list { display: flex; flex-direction: column; gap: 16px; }
-    .card { padding: 8px; }
-    .total { font-weight: 600; }
-    .muted { color: #78909c; }
-    .error { color: #b3261e; }
-    .success { color: #1d5b2e; font-weight: 600; }
-    .badge { padding: 2px 10px; border-radius: 12px; font-size: 12px; background: #e0e0e0; }
-    .badge.PendingPayment { background: #fff3cd; color: #7a5b00; }
-    .badge.Confirmed { background: #d4edda; color: #1d5b2e; }
-    .badge.Cancelled, .badge.Expired { background: #eceff1; color: #546e7a; }
+    .page {
+      padding: 24px 16px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      padding: 8px;
+    }
+    .total {
+      font-weight: 600;
+    }
+    .muted {
+      color: #78909c;
+    }
+    .error {
+      color: #b3261e;
+    }
+    .success {
+      color: #1d5b2e;
+      font-weight: 600;
+    }
+    .badge {
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      background: #e0e0e0;
+    }
+    .badge.PendingPayment {
+      background: #fff3cd;
+      color: #7a5b00;
+    }
+    .badge.Confirmed {
+      background: #d4edda;
+      color: #1d5b2e;
+    }
+    .badge.Cancelled,
+    .badge.Expired {
+      background: #eceff1;
+      color: #546e7a;
+    }
   `,
 })
 export class MyBookings {
   private bookings = inject(BookingService);
   private payments = inject(PaymentService);
   private auth = inject(AuthService);
+  private dialog = inject(MatDialog);
 
   items = signal<Booking[]>([]);
   loading = signal(true);
@@ -107,8 +157,8 @@ export class MyBookings {
         this.payments.openCheckout(
           order,
           user,
-          (result) => this.confirm(b, result),   // paid
-          () => this.payingId.set(null),         // closed without paying
+          (result) => this.confirm(b, result), // paid
+          () => this.payingId.set(null), // closed without paying
         );
       },
       error: (e) => {
@@ -162,5 +212,21 @@ export class MyBookings {
         this.loading.set(false);
       },
     });
+  }
+
+  review(b: Booking): void {
+    this.dialog
+      .open(ReviewDialog, {
+        data: { bookingId: b.id, title: b.warehouseTitle },
+        width: '480px',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .subscribe((saved) => {
+        if (saved) {
+          this.message.set('Thank you! Your review was posted.');
+          this.load();
+        }
+      });
   }
 }

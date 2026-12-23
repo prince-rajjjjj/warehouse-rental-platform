@@ -140,6 +140,39 @@ public class WarehousesController : ControllerBase
         return Ok(ranges);
     }
 
+    [HttpGet("{id:int}/reviews")]
+    public async Task<ActionResult<List<ReviewDto>>> GetReviews(int id)
+    {
+        var exists = await _db.WarehouseListings
+            .AnyAsync(w => w.Id == id && w.Status == ListingStatus.Approved);
+        if (!exists) return NotFound();
+
+        var rows = await _db.Reviews
+            .AsNoTracking()
+            .Where(r => r.WarehouseListingId == id)
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(50)
+            .Select(r => new { r.Id, r.Rating, r.Comment, r.CreatedAt, ReviewerName = r.Renter.Name })
+            .ToListAsync();
+
+        return Ok(rows.Select(r => new ReviewDto
+        {
+            Id = r.Id,
+            Rating = r.Rating,
+            Comment = r.Comment,
+            CreatedAt = r.CreatedAt,
+            ReviewerName = ShortName(r.ReviewerName)
+        }).ToList());
+    }
+
+    // "Prince Raj" becomes "Prince R.", so full names stay private.
+    private static string ShortName(string full)
+    {
+        var parts = full.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0) return "Renter";
+        return parts.Length == 1 ? parts[0] : $"{parts[0]} {parts[^1][0]}.";
+    }
+
     // Stops "%" and "_" typed by a user from acting as wildcards.
     private static string EscapeLike(string s) =>
         s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");

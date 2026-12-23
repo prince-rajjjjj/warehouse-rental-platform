@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '@env/environment';
-import { Booking, CreateBookingRequest } from '@shared/models';
+import { Booking, CreateBookingRequest, ReviewRequest } from '@shared/models';
 
 @Injectable({ providedIn: 'root' })
 export class BookingService {
@@ -23,4 +23,8 @@ export class BookingService {
   getForOwner() {
     return this.http.get<Booking[]>(`${environment.apiUrl}/owner/bookings`);
   }
+
+  addReview(bookingId: number, body: ReviewRequest) {
+  return this.http.post<void>(`${this.baseUrl}/${bookingId}/review`, body);
+}
 }

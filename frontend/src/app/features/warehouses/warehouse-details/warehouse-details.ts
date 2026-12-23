@@ -1,14 +1,15 @@
 import { PhotoGallery } from '@shared/components/photo-gallery/photo-gallery';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { AuthService } from '@core/auth/auth.service';
 import { WarehouseService } from '@features/warehouses/warehouse.service';
-import { PublicWarehouse } from '@shared/models';
+import { PublicWarehouse, Review } from '@shared/models';
 import { extractError } from '@core/http/http-error';
 import { BookingPanel } from '@features/bookings/booking-panel/booking-panel';
+import { StarRating } from '@shared/components/star-rating/star-rating';
 
 @Component({
   selector: 'app-warehouse-details',
@@ -19,6 +20,8 @@ import { BookingPanel } from '@features/bookings/booking-panel/booking-panel';
     MatButtonModule,
     BookingPanel,
     PhotoGallery,
+    StarRating,
+    DatePipe,
   ],
   template: `
     <div class="page">
@@ -57,7 +60,23 @@ import { BookingPanel } from '@features/bookings/booking-panel/booking-panel';
 
             <h2>Reviews</h2>
             @if (w.averageRating !== null) {
-              <p>{{ w.averageRating.toFixed(1) }} out of 5 ({{ w.reviewCount }} reviews)</p>
+              <p>
+                <app-star-rating [value]="w.averageRating" />
+                <strong>{{ w.averageRating.toFixed(1) }}</strong> out of 5 ({{ w.reviewCount }}
+                {{ w.reviewCount === 1 ? 'review' : 'reviews' }})
+              </p>
+              @for (r of reviews(); track r.id) {
+                <div class="review">
+                  <div>
+                    <app-star-rating [value]="r.rating" />
+                    <strong>{{ r.reviewerName }}</strong>
+                    <span class="muted">{{ r.createdAt | date: 'dd MMM yyyy' }}</span>
+                  </div>
+                  @if (r.comment) {
+                    <p>{{ r.comment }}</p>
+                  }
+                </div>
+              }
             } @else {
               <p class="muted">No reviews yet.</p>
             }
@@ -124,11 +143,16 @@ import { BookingPanel } from '@features/bookings/booking-panel/booking-panel';
         grid-template-columns: 1fr;
       }
     }
+    .review {
+      border-top: 1px solid #e0e0e0;
+      padding: 12px 0;
+    }
   `,
 })
 export class WarehouseDetails {
   private route = inject(ActivatedRoute);
   private service = inject(WarehouseService);
+  reviews = signal<Review[]>([]);
   auth = inject(AuthService);
 
   w = signal<PublicWarehouse | null>(null);
@@ -150,6 +174,10 @@ export class WarehouseDetails {
     this.service.getOne(id).subscribe({
       next: (r) => {
         this.w.set(r);
+        this.service.getReviews(id).subscribe({
+          next: (list) => this.reviews.set(list),
+          error: () => this.reviews.set([]),
+        });
         this.loading.set(false);
       },
       error: (e) => {

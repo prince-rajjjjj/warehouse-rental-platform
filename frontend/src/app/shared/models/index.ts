@@ -120,6 +120,8 @@ export interface Booking {
   renterName?: string | null;
   renterEmail?: string | null;
   renterPhone?: string | null;
+  canReview?: boolean;
+  reviewRating?: number | null;
 }
 
 export interface OrderInfo {
@@ -149,4 +151,17 @@ export interface WarehouseImage {
   id: number;
   url: string;
   status: 'Draft' | 'Pending' | 'Approved' | 'Rejected';
+}
+
+export interface Review {
+  id: number;
+  rating: number;
+  comment: string | null;
+  reviewerName: string;
+  createdAt: string;
+}
+
+export interface ReviewRequest {
+  rating: number;
+  comment: string | null;
 }

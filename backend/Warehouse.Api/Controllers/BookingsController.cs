@@ -37,6 +37,7 @@ public class BookingsController : ControllerBase
         var booking = await _db.Bookings
             .AsNoTracking()
             .Include(b => b.WarehouseListing)
+            .Include(b => b.Review)
             .Include(b => b.Renter)
             .FirstAsync(b => b.Id == result.Booking.Id);
 
@@ -50,6 +51,7 @@ public class BookingsController : ControllerBase
         var items = await _db.Bookings
             .AsNoTracking()
             .Include(b => b.WarehouseListing)
+            .Include(b => b.Review)
             .Where(b => b.RenterId == CurrentUserId)
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync();
@@ -64,6 +66,7 @@ public class BookingsController : ControllerBase
         var items = await _db.Bookings
             .AsNoTracking()
             .Include(b => b.WarehouseListing)
+            .Include(b => b.Review)
             .Include(b => b.Renter)
             .Where(b => b.WarehouseListing.OwnerId == CurrentUserId)
             .OrderByDescending(b => b.CreatedAt)
@@ -78,6 +81,7 @@ public class BookingsController : ControllerBase
         var b = await _db.Bookings
             .AsNoTracking()
             .Include(x => x.WarehouseListing)
+            .Include(x => x.Review)
             .Include(x => x.Renter)
             .FirstOrDefaultAsync(x => x.Id == id);
 
@@ -107,6 +111,48 @@ public class BookingsController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("{id:int}/review")]
+    [Authorize(Roles = "Renter")]
+    public async Task<IActionResult> AddReview(int id, ReviewRequest req)
+    {
+        var b = await _db.Bookings
+            .Include(x => x.Review)
+            .FirstOrDefaultAsync(x => x.Id == id && x.RenterId == CurrentUserId);
+
+        if (b is null) return NotFound();
+
+        if (b.Status != BookingStatus.Confirmed)
+            return Conflict(new { message = "Only confirmed bookings can be reviewed." });
+
+        // Stricter option: compare with b.EndDate to allow reviews only after the rental is over.
+        if (b.StartDate > DateOnly.FromDateTime(DateTime.UtcNow))
+            return Conflict(new { message = "You can review a warehouse after your rental has started." });
+
+        if (b.Review is not null)
+            return Conflict(new { message = "You have already reviewed this booking." });
+
+        _db.Reviews.Add(new Review
+        {
+            BookingId = b.Id,
+            WarehouseListingId = b.WarehouseListingId,
+            RenterId = CurrentUserId,
+            Rating = req.Rating,
+            Comment = string.IsNullOrWhiteSpace(req.Comment) ? null : req.Comment.Trim()
+        });
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Two requests at the same moment: the unique index on BookingId lets only one win.
+            return Conflict(new { message = "You have already reviewed this booking." });
+        }
+
+        return NoContent();
+    }
+
     private static BookingDto ToDto(Booking b)
     {
         var expired = b.Status == BookingStatus.PendingPayment
@@ -122,6 +168,10 @@ public class BookingsController : ControllerBase
             RenterName = b.Renter?.Name,
             RenterEmail = b.Status == BookingStatus.Confirmed ? b.Renter?.Email : null,
             RenterPhone = b.Status == BookingStatus.Confirmed ? b.Renter?.Phone : null,
+            CanReview = b.Status == BookingStatus.Confirmed
+            && b.StartDate <= DateOnly.FromDateTime(DateTime.UtcNow)
+            && b.Review is null,
+            ReviewRating = b.Review?.Rating,
             StartDate = b.StartDate,
             EndDate = b.EndDate,
             Days = BookingRules.Days(b.StartDate, b.EndDate),

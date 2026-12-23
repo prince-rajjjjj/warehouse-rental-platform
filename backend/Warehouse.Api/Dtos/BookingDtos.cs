@@ -28,6 +28,8 @@ public class BookingDto
     public string Status { get; set; } = string.Empty;
     public DateTime? HoldExpiresAt { get; set; }
     public DateTime CreatedAt { get; set; }
+    public bool CanReview { get; set; }
+    public int? ReviewRating { get; set; }
 }
 
 public class UnavailableRange

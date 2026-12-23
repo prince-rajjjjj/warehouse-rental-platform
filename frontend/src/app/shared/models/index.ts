@@ -165,3 +165,24 @@ export interface ReviewRequest {
   rating: number;
   comment: string | null;
 }
+
+export interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  isBlocked: boolean;
+  createdAt: string;
+}
+
+export interface AdminStats {
+  totalUsers: number;
+  owners: number;
+  renters: number;
+  pendingListings: number;
+  approvedListings: number;
+  rejectedListings: number;
+  totalBookings: number;
+  confirmedBookings: number;
+  confirmedAmount: number;
+}

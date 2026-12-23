@@ -34,4 +34,6 @@ public class AdminStatsDto
     public int ApprovedListings { get; set; }
     public int RejectedListings { get; set; }
     public int TotalBookings { get; set; }
+    public int ConfirmedBookings { get; set; }
+    public decimal ConfirmedAmount { get; set; }
 }

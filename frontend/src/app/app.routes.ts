@@ -59,5 +59,11 @@ export const routes: Routes = [
       import('@features/admin/admin-warehouses/admin-warehouses').then((m) => m.AdminWarehouses),
     canActivate: [authGuard, roleGuard('Admin')],
   },
+  {
+    path: 'admin/users',
+    loadComponent: () =>
+      import('@features/admin/admin-users/admin-users').then((m) => m.AdminUsers),
+    canActivate: [authGuard, roleGuard('Admin')],
+  },
   { path: '**', redirectTo: '' },
 ];

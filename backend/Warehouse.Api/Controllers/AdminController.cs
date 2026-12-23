@@ -124,7 +124,11 @@ public class AdminController : ControllerBase
             PendingListings = await _db.WarehouseListings.CountAsync(w => w.Status == ListingStatus.Pending),
             ApprovedListings = await _db.WarehouseListings.CountAsync(w => w.Status == ListingStatus.Approved),
             RejectedListings = await _db.WarehouseListings.CountAsync(w => w.Status == ListingStatus.Rejected),
-            TotalBookings = await _db.Bookings.CountAsync()
+            TotalBookings = await _db.Bookings.CountAsync(),
+            ConfirmedBookings = await _db.Bookings.CountAsync(b => b.Status == BookingStatus.Confirmed),
+            ConfirmedAmount = await _db.Bookings
+            .Where(b => b.Status == BookingStatus.Confirmed)
+            .SumAsync(b => (decimal?)b.TotalAmount) ?? 0m
         };
         return Ok(stats);
     }

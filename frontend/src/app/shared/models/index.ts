@@ -186,3 +186,9 @@ export interface AdminStats {
   confirmedBookings: number;
   confirmedAmount: number;
 }
+
+export interface BlockedDate {
+  id: number;
+  startDate: string;
+  endDate: string;
+}

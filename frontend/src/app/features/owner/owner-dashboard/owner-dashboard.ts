@@ -58,6 +58,7 @@ import { extractError } from '@core/http/http-error';
               <mat-card-actions>
                 <a mat-button [routerLink]="['/owner', w.id, 'edit']">Edit</a>
                 <button mat-button (click)="remove(w)">Delete</button>
+                <a mat-button [routerLink]="['/owner', w.id, 'availability']">Availability</a>
               </mat-card-actions>
             </mat-card>
           }

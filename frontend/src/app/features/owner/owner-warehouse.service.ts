@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '@env/environment';
-import { OwnerWarehouse, WarehouseImage, WarehouseRequest } from '@shared/models';
+import { OwnerWarehouse, WarehouseImage, WarehouseRequest, BlockedDate } from '@shared/models';
 
 @Injectable({ providedIn: 'root' })
 export class OwnerWarehouseService {
@@ -29,12 +29,24 @@ export class OwnerWarehouseService {
   }
 
   uploadImage(warehouseId: number, file: File) {
-  const form = new FormData();
-  form.append('file', file);
-  return this.http.post<WarehouseImage>(`${this.baseUrl}/${warehouseId}/images`, form);
-}
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<WarehouseImage>(`${this.baseUrl}/${warehouseId}/images`, form);
+  }
 
-deleteImage(warehouseId: number, imageId: number) {
-  return this.http.delete<void>(`${this.baseUrl}/${warehouseId}/images/${imageId}`);
-}
+  deleteImage(warehouseId: number, imageId: number) {
+    return this.http.delete<void>(`${this.baseUrl}/${warehouseId}/images/${imageId}`);
+  }
+
+  getBlockedDates(id: number) {
+    return this.http.get<BlockedDate[]>(`${this.baseUrl}/${id}/blocked-dates`);
+  }
+
+  addBlockedDate(id: number, body: { startDate: string; endDate: string }) {
+    return this.http.post<BlockedDate>(`${this.baseUrl}/${id}/blocked-dates`, body);
+  }
+
+  removeBlockedDate(id: number, blockId: number) {
+    return this.http.delete<void>(`${this.baseUrl}/${id}/blocked-dates/${blockId}`);
+  }
 }

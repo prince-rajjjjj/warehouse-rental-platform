@@ -48,6 +48,14 @@ export const routes: Routes = [
     canActivate: [authGuard, roleGuard('Owner')],
   },
   {
+    path: 'owner/:id/availability',
+    loadComponent: () =>
+      import('@features/owner/owner-availability/owner-availability').then(
+        (m) => m.OwnerAvailability,
+      ),
+    canActivate: [authGuard, roleGuard('Owner')],
+  },
+  {
     path: 'bookings',
     loadComponent: () =>
       import('@features/bookings/my-bookings/my-bookings').then((m) => m.MyBookings),

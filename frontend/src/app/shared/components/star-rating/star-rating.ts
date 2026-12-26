@@ -37,13 +37,13 @@ import { Component, computed, input, model, signal } from '@angular/core';
     .star {
       font-size: 20px;
       line-height: 1;
-      color: #cfd8dc;
+      color: var(--gh-star-off);
       border: 0;
       background: none;
       padding: 0 2px;
     }
     .star.on {
-      color: #f9a825;
+      color: var(--gh-star-on);
     }
     .editable .star {
       font-size: 32px;

@@ -74,7 +74,7 @@ import { extractError } from '@core/http/http-error';
       margin-top: 16px;
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
       margin: 0 0 8px;
     }
     .switch {

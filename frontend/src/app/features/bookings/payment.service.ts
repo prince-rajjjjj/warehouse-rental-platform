@@ -29,12 +29,13 @@ export class PaymentService {
       key: order.keyId,
       amount: order.amountInPaise,
       currency: order.currency,
-      name: 'Warehouse Rental',
+      name: 'GodownHub',
       description: order.description,
       order_id: order.orderId,
       prefill: { name: user.name, email: user.email, contact: user.phone ?? '' },
       handler: (r: RazorpaySuccess) => onSuccess(r),
       modal: { ondismiss: onClose },
+      theme: { color: '#A9582F' },
     });
     checkout.open();
   }

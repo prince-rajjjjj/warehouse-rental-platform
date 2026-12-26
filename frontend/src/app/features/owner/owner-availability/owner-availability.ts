@@ -148,10 +148,10 @@ import { OwnerWarehouseService } from '../owner-warehouse.service';
       gap: 12px;
     }
     .muted {
-      color: #78909c;
+      color: var(--gh-text-muted);
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
   `,
 })

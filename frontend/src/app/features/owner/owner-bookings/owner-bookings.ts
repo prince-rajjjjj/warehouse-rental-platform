@@ -140,7 +140,7 @@ type Filter = 'All' | 'Confirmed' | 'PendingPayment' | 'Closed';
       font-weight: 600;
     }
     .label {
-      color: #78909c;
+      color: var(--gh-text-muted);
       font-size: 13px;
     }
     .filter {
@@ -161,35 +161,35 @@ type Filter = 'All' | 'Confirmed' | 'PendingPayment' | 'Closed';
       color: inherit;
     }
     .muted {
-      color: #78909c;
+      color: var(--gh-text-muted);
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
     .phase {
       margin-left: 8px;
       font-size: 13px;
-      color: #546e7a;
+      color: var(--gh-text-muted);
     }
     .badge {
       padding: 2px 10px;
       border-radius: 12px;
       font-size: 12px;
-      background: #e0e0e0;
+      background: var(--gh-border-soft);
     }
     .badge.PendingPayment {
-      background: #fff3cd;
-      color: #7a5b00;
+      background: var(--gh-warn-bg);
+      color: var(--gh-warn-text);
     }
     .badge.Confirmed {
-      background: #d4edda;
-      color: #1d5b2e;
+      background: var(--gh-ok-bg);
+      color: var(--gh-ok-text);
     }
     .badge.Cancelled,
     .badge.Expired,
     .badge.Rejected {
-      background: #eceff1;
-      color: #546e7a;
+      background: var(--gh-neutral-bg);
+      color: var(--gh-text-muted);
     }
   `,
 })

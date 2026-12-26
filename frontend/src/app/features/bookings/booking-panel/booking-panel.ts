@@ -90,7 +90,7 @@ const MAX_DAYS = 365;
       <p class="error">{{ error() }}</p>
     }
 
-    <button mat-flat-button class="full" [disabled]="!canReserve()" (click)="reserve()">
+    <button mat-flat-button class="full cta" [disabled]="!canReserve()" (click)="reserve()">
       {{ loading() ? 'Reserving...' : 'Reserve' }}
     </button>
     <p class="note">Your dates are held for 15 minutes while you pay.</p>
@@ -107,12 +107,12 @@ const MAX_DAYS = 365;
       font-weight: 600;
     }
     .note {
-      color: #78909c;
+      color: var(--gh-text-muted);
       font-size: 12px;
       margin: 4px 0;
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
       margin: 8px 0;
     }
   `,

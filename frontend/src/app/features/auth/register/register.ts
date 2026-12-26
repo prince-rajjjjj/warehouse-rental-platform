@@ -77,7 +77,7 @@ import { UserRole } from '@shared/models';
     .page { display: flex; justify-content: center; padding: 48px 16px; }
     .card { width: 100%; max-width: 420px; padding: 16px; }
     form { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-    .error { color: #b3261e; margin: 0 0 8px; }
+    .error { color: var(--gh-error); margin: 0 0 8px; }
     .switch { margin-top: 16px; text-align: center; }
   `,
 })

@@ -103,10 +103,10 @@ import { extractError } from '@core/http/http-error';
       padding: 8px;
     }
     .muted {
-      color: #78909c;
+      color: var(--gh-text-muted);
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
     h4 {
       margin: 16px 0 8px;
@@ -115,12 +115,12 @@ import { extractError } from '@core/http/http-error';
       padding: 2px 10px;
       border-radius: 12px;
       font-size: 12px;
-      background: #e3f2fd;
-      color: #0d47a1;
+      background: var(--gh-info-bg);
+      color: var(--gh-info-text);
     }
     .tag.listing {
-      background: #fff3cd;
-      color: #7a5b00;
+      background: var(--gh-warn-bg);
+      color: var(--gh-warn-text);
     }
     .thumbs {
       display: flex;

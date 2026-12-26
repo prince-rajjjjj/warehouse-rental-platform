@@ -53,7 +53,7 @@ import { extractError } from '@core/http/http-error';
                   <button mat-flat-button [disabled]="payingId() !== null" (click)="pay(b)">
                     {{ payingId() === b.id ? 'Processing...' : 'Pay now' }}
                   </button>
-                  <button mat-button [disabled]="payingId() !== null" (click)="cancel(b)">
+                  <button mat-button class="cts" [disabled]="payingId() !== null" (click)="cancel(b)">
                     Cancel
                   </button>
                 </mat-card-actions>
@@ -92,33 +92,33 @@ import { extractError } from '@core/http/http-error';
       font-weight: 600;
     }
     .muted {
-      color: #78909c;
+      color: var(--gh-text-muted);
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
     .success {
-      color: #1d5b2e;
+      color: var(--gh-ok-text);
       font-weight: 600;
     }
     .badge {
       padding: 2px 10px;
       border-radius: 12px;
       font-size: 12px;
-      background: #e0e0e0;
+      background: var(--gh-border-soft);
     }
     .badge.PendingPayment {
-      background: #fff3cd;
-      color: #7a5b00;
+      background: var(--gh-warn-bg);
+      color: var(--gh-warn-text);
     }
     .badge.Confirmed {
-      background: #d4edda;
-      color: #1d5b2e;
+      background: var(--gh-ok-bg);
+      color: var(--gh-ok-text);
     }
     .badge.Cancelled,
     .badge.Expired {
-      background: #eceff1;
-      color: #546e7a;
+      background: var(--gh-neutral-bg);
+      color: var(--gh-text-muted);
     }
   `,
 })

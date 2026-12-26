@@ -87,25 +87,25 @@ import { extractError } from '@core/http/http-error';
       padding: 8px;
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
     .badge {
       padding: 2px 10px;
       border-radius: 12px;
       font-size: 12px;
-      background: #e0e0e0;
+      background: var(--gh-border-soft);
     }
     .badge.pending {
-      background: #fff3cd;
-      color: #7a5b00;
+      background: var(--gh-warn-bg);
+      color: var(--gh-warn-text);
     }
     .badge.approved {
-      background: #d4edda;
-      color: #1d5b2e;
+      background: var(--gh-ok-bg);
+      color: var(--gh-ok-text);
     }
     .badge.rejected {
-      background: #f8d7da;
-      color: #8a1c24;
+      background: var(--gh-bad-bg);
+      color: var(--gh-bad-text);
     }
   `,
 })

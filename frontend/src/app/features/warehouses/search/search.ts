@@ -184,8 +184,8 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #eceff1;
-      color: #78909c;
+      background: var(--gh-neutral-bg);
+      color: var(--gh-text-muted);
     }
     mat-card-content {
       flex: 1;
@@ -194,13 +194,13 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
       font-weight: 600;
     }
     .muted {
-      color: #78909c;
+      color: var(--gh-text-muted);
     }
     .count {
       margin: 16px 0 0;
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
   `,
 })

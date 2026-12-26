@@ -182,7 +182,7 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
       gap: 8px;
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
       margin: 0 0 8px;
     }
     .thumbs {
@@ -199,7 +199,7 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
       display: block;
     }
     .hint {
-      color: #78909c;
+      color: var(--gh-text-muted);
       font-size: 12px;
     }
     .photo-status {

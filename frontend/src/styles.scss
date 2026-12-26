@@ -1,39 +1,183 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
+// // Include theming for Angular Material with `mat.theme()`.
+// // This Sass mixin will define CSS variables that are used for styling Angular Material
+// // components according to the Material 3 design spec.
+// // Learn more about theming and how to use it for your application's
+// // custom components at https://material.angular.dev/guide/theming
+// @use '@angular/material' as mat;
+
+// html {
+//   height: 100%;
+//   @include mat.theme(
+//     (
+//       color: (
+//         primary: mat.$azure-palette,
+//         tertiary: mat.$blue-palette,
+//       ),
+//       typography: Roboto,
+//       density: 0,
+//     )
+//   );
+// }
+
+// body {
+//   // Default the application to a light color theme. This can be changed to
+//   // `dark` to enable the dark color theme, or to `light dark` to defer to the
+//   // user's system settings.
+//   color-scheme: light;
+
+//   // Set a default background, font and text colors for the application using
+//   // Angular Material's system-level CSS variables. Learn more about these
+//   // variables at https://material.angular.dev/guide/system-variables
+//   background-color: var(--mat-sys-surface);
+//   color: var(--mat-sys-on-surface);
+//   font: var(--mat-sys-body-medium);
+
+//   // Reset the user agent margin.
+//   margin: 0;
+//   height: 100%;
+// }
+// /* You can add global styles to this file, and also import other style files */
+
+
 @use '@angular/material' as mat;
 
 html {
-  height: 100%;
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
-      ),
-      typography: Roboto,
-      density: 0,
-    )
-  );
-}
-
-body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
   color-scheme: light;
 
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
+  // Base theme: typography, shape, density and a neutral green starting palette.
+  @include mat.theme((
+    color: mat.$green-palette,
+    typography: (
+      plain-family: (Inter, sans-serif),
+      brand-family: (Poppins, Inter, sans-serif),
+      bold-weight: 700,
+      medium-weight: 500,
+      regular-weight: 400,
+    ),
+    density: 0,
+  ));
 
-  // Reset the user agent margin.
-  margin: 0;
-  height: 100%;
+  // GodownHub colours replace the starting palette.
+  @include mat.theme-overrides((
+    primary: #64765A,
+    on-primary: #FFFFFF,
+    primary-container: #DDE5D5,
+    on-primary-container: #1F2A19,
+
+    secondary: #565F5D,
+    on-secondary: #FFFFFF,
+    secondary-container: #E8DFD0,
+    on-secondary-container: #252B2A,
+
+    tertiary: #A9582F,
+    on-tertiary: #FFFFFF,
+    tertiary-container: #F3D9CB,
+    on-tertiary-container: #3B1A0A,
+
+    error: #B3261E,
+    on-error: #FFFFFF,
+    error-container: #F9DEDC,
+    on-error-container: #410E0B,
+
+    background: #F8F7F3,
+    on-background: #252B2A,
+    surface: #F8F7F3,
+    on-surface: #252B2A,
+    surface-variant: #E8DFD0,
+    on-surface-variant: #565F5D,
+    surface-container-lowest: #FFFFFF,
+    surface-container-low: #F4F2EC,
+    surface-container: #EFECE4,
+    surface-container-high: #E9E5DB,
+    surface-container-highest: #E3DED2,
+    outline: #89918F,
+    outline-variant: #D9D4C8,
+    surface-tint: #64765A,
+
+    inverse-surface: #252B2A,
+    inverse-on-surface: #F8F7F3,
+    inverse-primary: #B9CDAC,
+  ));
 }
-/* You can add global styles to this file, and also import other style files */
+
+.cta {
+  @include mat.button-overrides((
+    filled-container-color: #A9582F,
+    filled-label-text-color: #FFFFFF,
+  ));
+}
+
+.site-nav {
+  @include mat.toolbar-overrides((
+    container-background-color: #252B2A,
+    container-text-color: #F8F7F3,
+  ));
+}
+
+// ---------------------------------------------------------------
+// GodownHub design tokens. Components use these instead of raw hex colours.
+// ---------------------------------------------------------------
+:root {
+  // brand palette
+  --gh-charcoal: #252B2A;
+  --gh-olive: #64765A;
+  --gh-olive-dark: #4F6046;
+  --gh-sand: #E8DFD0;
+  --gh-offwhite: #F8F7F3;
+  --gh-terracotta: #C4774D;
+  --gh-terracotta-deep: #A9582F;
+  --gh-steel: #89918F;
+
+  // roles
+  --gh-bg: var(--gh-offwhite);
+  --gh-text: var(--gh-charcoal);
+  --gh-text-muted: #565F5D;
+  --gh-border: #D9D4C8;
+  --gh-border-soft: #E3DED2;
+  --gh-error: #B3261E;
+
+  // status badges and messages
+  --gh-warn-bg: #F6E7C1;
+  --gh-warn-text: #6B4E00;
+  --gh-ok-bg: #DDE5D5;
+  --gh-ok-text: #2F4A25;
+  --gh-bad-bg: #F5D9D5;
+  --gh-bad-text: #8A1C24;
+  --gh-info-bg: #E8DFD0;
+  --gh-info-text: #3F4A3A;
+  --gh-neutral-bg: #E3DED2;
+  --gh-neutral-text: #565F5D;
+
+  // stars
+  --gh-star-on: #C4774D;
+  --gh-star-off: #D9D4C8;
+}
+
+// ---------------------------------------------------------------
+// Base styles
+// ---------------------------------------------------------------
+body {
+  margin: 0;
+  background: var(--gh-bg);
+  color: var(--gh-text);
+  font-family: var(--mat-sys-body-large-font);
+  line-height: 1.5;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--mat-sys-headline-medium-font);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--gh-charcoal);
+}
+
+a {
+  color: var(--gh-olive-dark);
+  text-underline-offset: 3px;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--gh-terracotta-deep);
+  outline-offset: 2px;
+}

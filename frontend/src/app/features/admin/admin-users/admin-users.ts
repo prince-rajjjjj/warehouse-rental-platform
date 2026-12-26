@@ -135,7 +135,7 @@ import { AdminStats, AdminUser, UserRole } from '@shared/models';
       font-weight: 600;
     }
     .label {
-      color: #78909c;
+      color: var(--gh-text-muted);
       font-size: 13px;
     }
     .filters {
@@ -157,28 +157,28 @@ import { AdminStats, AdminUser, UserRole } from '@shared/models';
     td {
       text-align: left;
       padding: 10px 12px;
-      border-bottom: 1px solid #e0e0e0;
+      border-bottom: 1px solid var(--gh-border-soft);
     }
     th {
       font-size: 13px;
-      color: #546e7a;
+      color: var(--gh-text-muted);
     }
     .muted {
-      color: #78909c;
+      color: var(--gh-text-muted);
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
     .badge {
       padding: 2px 10px;
       border-radius: 12px;
       font-size: 12px;
-      background: #d4edda;
-      color: #1d5b2e;
+      background: var(--gh-ok-bg);
+      color: var(--gh-ok-text);
     }
     .badge.blocked {
-      background: #f8d7da;
-      color: #8a1c24;
+      background: var(--gh-bad-bg);
+      color: var(--gh-bad-text);
     }
   `,
 })

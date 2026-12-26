@@ -62,7 +62,7 @@ interface ReviewDialogData {
       margin-top: 12px;
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
   `,
 })

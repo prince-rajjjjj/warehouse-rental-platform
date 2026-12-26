@@ -110,10 +110,10 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
       margin: 0 auto;
     }
     .muted {
-      color: #78909c;
+      color: var(--gh-text-muted);
     }
     .error {
-      color: #b3261e;
+      color: var(--gh-error);
     }
     .layout {
       display: grid;
@@ -136,7 +136,7 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
     .price span {
       font-size: 14px;
       font-weight: 400;
-      color: #78909c;
+      color: var(--gh-text-muted);
     }
     @media (max-width: 800px) {
       .layout {
@@ -144,7 +144,7 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
       }
     }
     .review {
-      border-top: 1px solid #e0e0e0;
+      border-top: 1px solid var(--gh-border-soft);
       padding: 12px 0;
     }
   `,

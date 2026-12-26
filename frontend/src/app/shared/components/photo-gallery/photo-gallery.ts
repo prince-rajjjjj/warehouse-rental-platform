@@ -268,7 +268,7 @@ export class PhotoGrid {
       position: relative;
       border-radius: 12px;
       overflow: hidden;
-      background: #eceff1;
+      background: var(--gh-neutral-bg);
     }
     .photo {
       display: block;
@@ -330,8 +330,8 @@ export class PhotoGrid {
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #eceff1;
-      color: #78909c;
+      background: var(--gh-neutral-bg);
+      color: var(--gh-text-muted);
       border-radius: 12px;
     }
   `,

@@ -1,43 +1,38 @@
-import { RouterLink } from '@angular/router';
-import { CurrencyPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
-import { WarehouseService } from '@features/warehouses/warehouse.service';
-import { PublicWarehouse, WarehouseType } from '@shared/models';
 import { extractError } from '@core/http/http-error';
-import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
+import { WarehouseCard } from '@shared/components/warehouse-card/warehouse-card';
+import { PublicWarehouse, WarehouseType } from '@shared/models';
+import { WarehouseService } from '../warehouse.service';
 
 @Component({
   selector: 'app-search',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
-    CurrencyPipe,
-    MatCardModule,
+    MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
-    MatButtonModule,
     MatPaginatorModule,
-    ImageUrlPipe,
+    MatSelectModule,
+    WarehouseCard,
   ],
   template: `
-    <div class="page">
+    <div class="wrap">
       <h1>Find a warehouse</h1>
 
       <form class="filters" [formGroup]="form" (ngSubmit)="onSearch()">
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>City</mat-label>
-          <input matInput formControlName="city" placeholder="e.g. Ranchi" />
+          <input matInput formControlName="city" autocomplete="off" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Type</mat-label>
           <mat-select formControlName="type">
             <mat-option value="">Any</mat-option>
@@ -47,17 +42,17 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Min price</mat-label>
-          <input matInput type="number" formControlName="minPrice" />
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Min size</mat-label>
+          <input matInput type="number" min="0" formControlName="minSize" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Max price</mat-label>
-          <input matInput type="number" formControlName="maxPrice" />
+          <input matInput type="number" min="0" formControlName="maxPrice" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Sort by</mat-label>
           <mat-select formControlName="sort">
             <mat-option value="newest">Newest</mat-option>
@@ -78,44 +73,15 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
       }
 
       @if (loading()) {
-        <p>Loading...</p>
+        <p class="muted">Loading...</p>
       } @else if (items().length === 0) {
-        <p>No warehouses found. Try changing the filters.</p>
+        <p class="muted">No warehouses found. Try changing the filters.</p>
       } @else {
         <p class="count">{{ total() }} warehouse{{ total() === 1 ? '' : 's' }} found</p>
 
         <div class="grid">
           @for (w of items(); track w.id) {
-            <mat-card class="card">
-              @if (w.imageUrls.length > 0) {
-                <img
-                  mat-card-image
-                  class="card-image"
-                  [src]="w.imageUrls[0] | imageUrl"
-                  [alt]="w.title"
-                />
-              } @else {
-                <div class="placeholder">No photo</div>
-              }
-              <mat-card-header>
-                <mat-card-title>{{ w.title }}</mat-card-title>
-                <mat-card-subtitle>{{ w.city }}</mat-card-subtitle>
-              </mat-card-header>
-              <mat-card-content>
-                <p>{{ w.sizeSqFt }} sq ft &middot; {{ w.type }}</p>
-                <p class="price">
-                  {{ w.pricePerMonth | currency: 'INR' : 'symbol' : '1.0-0' }} / month
-                </p>
-                @if (w.averageRating !== null) {
-                  <p>Rating: {{ w.averageRating.toFixed(1) }} ({{ w.reviewCount }})</p>
-                } @else {
-                  <p class="muted">No reviews yet</p>
-                }
-              </mat-card-content>
-              <mat-card-actions>
-                <a mat-button [routerLink]="['/warehouse', w.id]">View details</a>
-              </mat-card-actions>
-            </mat-card>
+            <app-warehouse-card [warehouse]="w" />
           }
         </div>
 
@@ -130,82 +96,29 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
     </div>
   `,
   styles: `
-    .page {
-      padding: 24px 16px;
-      max-width: 1100px;
-      margin: 0 auto;
-    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 24px 72px; }
+    h1 { margin: 0 0 24px; font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; letter-spacing: -0.03em; }
     .filters {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
-      align-items: start;
-    }
-    .buttons {
-      display: flex;
-      gap: 8px;
       align-items: center;
-      height: 56px;
+      padding: 16px;
+      background: var(--gh-surface);
+      border: 1px solid var(--gh-border);
+      border-radius: 16px;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px;
-      margin: 16px 0;
-    }
-    .card {
-      padding-bottom: 8px;
-      transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-6px);
-      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.18);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .card {
-        transition: none;
-      }
-      .card:hover {
-        transform: none;
-      }
-    }
-    .card-image {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-    }
-    .placeholder {
-      aspect-ratio: 16 / 10;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--gh-neutral-bg);
-      color: var(--gh-text-muted);
-    }
-    mat-card-content {
-      flex: 1;
-    }
-    .price {
-      font-weight: 600;
-    }
-    .muted {
-      color: var(--gh-text-muted);
-    }
-    .count {
-      margin: 16px 0 0;
-    }
-    .error {
-      color: var(--gh-error);
-    }
+    .buttons { display: flex; gap: 8px; align-items: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; margin: 16px 0 24px; }
+    .count { margin: 24px 0 0; color: var(--gh-text-muted); }
+    .muted { color: var(--gh-text-muted); }
+    .error { color: var(--gh-error); }
+    mat-paginator { background: transparent; }
   `,
 })
 export class Search {
   private fb = inject(FormBuilder);
+  private route = inject(ActivatedRoute);
   private service = inject(WarehouseService);
 
   items = signal<PublicWarehouse[]>([]);
@@ -218,12 +131,27 @@ export class Search {
   form = this.fb.nonNullable.group({
     city: [''],
     type: ['' as WarehouseType | ''],
-    minPrice: [null as number | null],
+    minSize: [null as number | null],
     maxPrice: [null as number | null],
     sort: ['newest'],
   });
 
   constructor() {
+    // The home page and the city buttons open this page with filters in the address bar.
+    const q = this.route.snapshot.queryParamMap;
+    const number = (key: string): number | null => {
+      const text = q.get(key);
+      return text !== null && text.trim() !== '' && !isNaN(Number(text)) ? Number(text) : null;
+    };
+    const type = q.get('type');
+
+    this.form.patchValue({
+      city: q.get('city') ?? '',
+      type: type === 'Dry' || type === 'Cold' || type === 'Mixed' ? type : '',
+      minSize: number('minSize'),
+      maxPrice: number('maxPrice'),
+    });
+
     this.load();
   }
 
@@ -253,7 +181,7 @@ export class Search {
       .search({
         city: v.city,
         type: v.type,
-        minPrice: v.minPrice,
+        minSize: v.minSize,
         maxPrice: v.maxPrice,
         sort: v.sort,
         page: this.page(),

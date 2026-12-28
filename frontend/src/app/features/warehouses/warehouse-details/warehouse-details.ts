@@ -25,7 +25,7 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
   ],
   template: `
     <div class="page">
-      <a mat-button routerLink="/">&larr; Back to search</a>
+      <a mat-button routerLink="/warehouses">&larr; Back to search</a>
 
       @if (loading()) {
         <p>Loading...</p>

@@ -29,7 +29,7 @@ import { extractError } from '@core/http/http-error';
       @if (loading()) {
         <p>Loading...</p>
       } @else if (items().length === 0) {
-        <p>You have no bookings yet. <a routerLink="/">Find a warehouse</a></p>
+        <p>You have no bookings yet. <a routerLink="/warehouses">Find a warehouse</a></p>
       } @else {
         <div class="list">
           @for (b of items(); track b.id) {

@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -48,7 +48,12 @@ import { UserRole } from '@shared/models';
 
             <mat-form-field appearance="outline">
               <mat-label>Password</mat-label>
-              <input matInput type="password" formControlName="password" autocomplete="new-password" />
+              <input
+                matInput
+                type="password"
+                formControlName="password"
+                autocomplete="new-password"
+              />
               <mat-error>Password must be at least 8 characters</mat-error>
             </mat-form-field>
 
@@ -74,18 +79,37 @@ import { UserRole } from '@shared/models';
     </div>
   `,
   styles: `
-    .page { display: flex; justify-content: center; padding: 48px 16px; }
-    .card { width: 100%; max-width: 420px; padding: 16px; }
-    form { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-    .error { color: var(--gh-error); margin: 0 0 8px; }
-    .switch { margin-top: 16px; text-align: center; }
+    .page {
+      display: flex;
+      justify-content: center;
+      padding: 48px 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      padding: 16px;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .error {
+      color: var(--gh-error);
+      margin: 0 0 8px;
+    }
+    .switch {
+      margin-top: 16px;
+      text-align: center;
+    }
   `,
 })
 export class Register {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private router = inject(Router);
-
+  private route = inject(ActivatedRoute);
   loading = signal(false);
   error = signal<string | null>(null);
 
@@ -94,7 +118,10 @@ export class Register {
     email: ['', [Validators.required, Validators.email]],
     phone: [''],
     password: ['', [Validators.required, Validators.minLength(8)]],
-    role: ['Renter' as UserRole, [Validators.required]],
+    role: [
+      (this.route.snapshot.queryParamMap.get('role') === 'Owner' ? 'Owner' : 'Renter') as UserRole,
+      [Validators.required],
+    ],
   });
 
   submit(): void {

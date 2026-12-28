@@ -85,6 +85,7 @@ export interface WarehouseSearchQuery {
   sort?: string;
   page: number;
   pageSize: number;
+  minSize?: number | null;
 }
 
 export interface AdminWarehouse extends OwnerWarehouse {

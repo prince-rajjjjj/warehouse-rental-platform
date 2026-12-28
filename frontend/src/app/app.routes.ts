@@ -4,14 +4,16 @@ import { authGuard, guestGuard, roleGuard } from '@core/auth/guards';
 export const routes: Routes = [
   {
     path: '',
+    loadComponent: () => import('@features/home/home').then((m) => m.Home),
+  },
+  {
+    path: 'warehouses',
     loadComponent: () => import('@features/warehouses/search/search').then((m) => m.Search),
   },
   {
     path: 'warehouse/:id',
     loadComponent: () =>
-      import('@features/warehouses/warehouse-details/warehouse-details').then(
-        (m) => m.WarehouseDetails,
-      ),
+      import('@features/warehouses/warehouse-details/warehouse-details').then((m) => m.WarehouseDetails),
   },
   {
     path: 'login',
@@ -50,9 +52,7 @@ export const routes: Routes = [
   {
     path: 'owner/:id/availability',
     loadComponent: () =>
-      import('@features/owner/owner-availability/owner-availability').then(
-        (m) => m.OwnerAvailability,
-      ),
+      import('@features/owner/owner-availability/owner-availability').then((m) => m.OwnerAvailability),
     canActivate: [authGuard, roleGuard('Owner')],
   },
   {
@@ -69,8 +69,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin/users',
-    loadComponent: () =>
-      import('@features/admin/admin-users/admin-users').then((m) => m.AdminUsers),
+    loadComponent: () => import('@features/admin/admin-users/admin-users').then((m) => m.AdminUsers),
     canActivate: [authGuard, roleGuard('Admin')],
   },
   { path: '**', redirectTo: '' },

@@ -1,0 +1,284 @@
+# GodownHub
+
+**Find it. Book it. Store it.**
+
+GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can list storage space, renters can search and reserve warehouses, and admins review listings and photos before they become public. The app uses server-side booking rules to prevent overlapping reservations and verifies Razorpay payments before confirming a booking.
+
+> Live demo: coming soon  
+> Payments are currently configured for Razorpay test mode.
+
+## Features
+
+### Renters
+
+- Search approved warehouses by city, warehouse type, minimum size and maximum price, with sorting and paging.
+- View warehouse details, approved photos, amenities, owner display name, ratings and reviews.
+- Reserve a date range. Dates are held for 15 minutes while payment is pending.
+- Pay through Razorpay checkout from the My bookings page.
+- Cancel unpaid bookings.
+- Write a star rating and optional comment after a confirmed rental has started.
+
+### Owners
+
+- Create, edit and delete warehouse listings.
+- Upload up to 8 photos per warehouse.
+- Uploads accept JPG, PNG and WebP files up to 5 MB each.
+- Block unavailable date ranges for a warehouse.
+- View bookings for owned warehouses.
+- See renter contact details only after payment confirms the booking.
+
+### Admins
+
+- Review pending listings and pending photos.
+- Approve or reject listings.
+- Reject individual photos or approve/reject all pending photos for a listing.
+- View platform stats.
+- View users, filter/search users in the frontend, and block or unblock non-admin accounts.
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Backend | ASP.NET Core Web API, .NET 10 |
+| Database | PostgreSQL with Entity Framework Core and Npgsql |
+| Auth | JWT bearer tokens, BCrypt password hashing, role-based authorization |
+| Frontend | Angular 21, standalone components, signals, lazy-loaded routes |
+| UI | Angular Material |
+| Payments | Razorpay order creation and server-side signature verification |
+| API docs | OpenAPI with Scalar in development |
+| Tests | xUnit |
+
+## How It Works
+
+### Data Model
+
+```mermaid
+erDiagram
+    USER ||--o{ WAREHOUSE_LISTING : owns
+    USER ||--o{ BOOKING : rents
+    WAREHOUSE_LISTING ||--o{ WAREHOUSE_IMAGE : has
+    WAREHOUSE_LISTING ||--o{ BLOCKED_DATE : blocks
+    WAREHOUSE_LISTING ||--o{ BOOKING : receives
+    WAREHOUSE_LISTING ||--o{ REVIEW : has
+    BOOKING ||--o{ PAYMENT : paid_by
+    BOOKING ||--o| REVIEW : reviewed_in
+```
+
+### Booking Rules
+
+- A booking uses an inclusive `StartDate` and exclusive `EndDate`, so back-to-back bookings are allowed.
+- Minimum booking length is 7 days.
+- Maximum booking length is 365 days.
+- Booking price is calculated on the server as `monthly price * days / 30`, rounded to 2 decimals.
+- Booking creation runs inside a serializable PostgreSQL transaction.
+- Confirmed bookings and active payment holds block overlapping dates.
+- Expired payment holds are ignored by availability checks and display as expired in the UI.
+- Owner blocked dates are also checked before a booking is created.
+
+### Booking and Payment Flow
+
+```mermaid
+sequenceDiagram
+    participant R as Renter
+    participant W as Angular Web App
+    participant A as ASP.NET Core API
+    participant P as Razorpay
+    participant D as PostgreSQL
+
+    R->>W: Choose dates on warehouse details page
+    W->>A: POST /bookings
+    A->>D: Check approved listing, blocked dates and overlapping bookings
+    D-->>A: Dates available
+    A->>D: Create PendingPayment booking with 15-minute hold
+    A-->>W: Booking created
+    W-->>R: Redirect to My bookings
+    R->>W: Click Pay now
+    W->>A: POST /payments/create-order
+    A->>D: Load booking and reusable unpaid payment order
+    A->>P: Create Razorpay order if needed
+    P-->>A: order_id
+    A->>D: Save payment order
+    A-->>W: order_id, amount, currency and key id
+    W->>P: Open Razorpay checkout
+    P-->>W: payment_id, order_id and signature
+    W->>A: POST /payments/verify
+    A->>A: Recompute and compare HMAC-SHA256 signature
+    A->>D: Mark payment Paid and booking Confirmed
+    A-->>W: Confirmed
+    W-->>R: Show successful booking
+```
+
+1. The renter creates a booking from the warehouse details page.
+2. The booking is created as `PendingPayment` with a 15-minute hold.
+3. The renter goes to My bookings and clicks Pay now.
+4. The frontend asks the API to create a Razorpay order.
+5. Razorpay checkout opens in the browser.
+6. After successful payment, the frontend sends the Razorpay order id, payment id and signature to the API.
+7. The API recomputes the HMAC-SHA256 signature with the Razorpay secret.
+8. If verification succeeds, the booking becomes `Confirmed` and the hold is cleared.
+
+### Listing and Photo Review
+
+- New listings start as `Pending`.
+- Public search only returns `Approved` listings.
+- Uploaded photos start as `Draft`.
+- Saving a listing submits draft photos as `Pending`.
+- Only `Approved` photos appear publicly.
+- Admins can approve or reject the listing and pending photos.
+
+## Project Structure
+
+```text
+backend/
+  Warehouse.Api/
+    Controllers/    HTTP endpoints
+    Services/       booking, payment, token and image-storage logic
+    Dtos/           request and response shapes
+    Models/         entities and enums
+    Data/           EF Core DbContext
+    Migrations/     EF Core migrations
+  Warehouse.Tests/  xUnit tests
+
+frontend/
+  src/app/
+    core/           auth service, interceptor, guards and error helper
+    shared/         models, pipes, date helpers and reusable components
+    features/       home, warehouses, auth, owner, bookings and admin screens
+```
+
+## Getting Started
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Node.js](https://nodejs.org) 22 LTS
+- PostgreSQL
+- Razorpay test-mode API keys
+- EF Core CLI:
+
+```bash
+dotnet tool install --global dotnet-ef
+```
+
+### 1. Create the Database
+
+Create a PostgreSQL database first, for example:
+
+```sql
+CREATE DATABASE warehouse_db;
+```
+
+### 2. Configure the Backend
+
+From the API project directory:
+
+```bash
+cd backend/Warehouse.Api
+
+dotnet user-secrets init
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=warehouse_db;Username=postgres;Password=YOUR_PASSWORD"
+dotnet user-secrets set "Jwt:Key" "A_LONG_RANDOM_STRING_OF_AT_LEAST_32_CHARACTERS"
+dotnet user-secrets set "Razorpay:KeyId" "rzp_test_xxxxxxxx"
+dotnet user-secrets set "Razorpay:KeySecret" "your_test_key_secret"
+```
+
+Apply migrations and run the API:
+
+```bash
+dotnet ef database update
+dotnet dev-certs https --trust
+dotnet run --launch-profile https
+```
+
+The API runs at `https://localhost:7235` when using the included HTTPS launch profile. In development, Scalar API docs are available at `https://localhost:7235/scalar/v1`.
+
+### 3. Configure the Frontend
+
+The frontend API URL is configured in `frontend/src/environments/environment.ts`:
+
+```ts
+export const environment = {
+  apiUrl: 'https://localhost:7235'
+};
+```
+
+Install dependencies and start Angular:
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+Open `http://localhost:4200`.
+
+### 4. Create an Admin Account
+
+Admin accounts cannot be created through registration. Register as a normal user first, then promote that account in PostgreSQL:
+
+```sql
+UPDATE "Users" SET "Role" = 'Admin' WHERE "Email" = 'you@example.com';
+```
+
+Log out and log in again after promotion because the role is stored in the JWT.
+
+## Test Payments
+
+Use Razorpay test mode. Example domestic test cards:
+
+| Card | Number |
+| --- | --- |
+| Mastercard | `5267 3181 8797 5449` |
+| Visa | `4386 2894 0766 0153` |
+
+Use any future expiry date and any 3-digit CVV, then choose success on the mock bank page. UPI test payments can use `success@razorpay`.
+
+## Running Tests
+
+Backend tests:
+
+```bash
+dotnet test backend/Warehouse.Tests/Warehouse.Tests.csproj
+```
+
+Frontend tests:
+
+```bash
+cd frontend
+npm test
+```
+
+Current backend tests cover pure booking rules: overlapping ranges, adjacent ranges, day counting and price calculation.
+
+## API Overview
+
+| Area | Endpoints |
+| --- | --- |
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Public | `GET /warehouses`, `GET /warehouses/{id}`, `GET /warehouses/{id}/availability`, `GET /warehouses/{id}/reviews` |
+| Renter bookings | `POST /bookings`, `GET /bookings/my`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel`, `POST /bookings/{id}/review` |
+| Payments | `POST /payments/create-order`, `POST /payments/verify` |
+| Owner warehouses | `GET /owner/warehouses`, `POST /owner/warehouses`, `GET /owner/warehouses/{id}`, `PUT /owner/warehouses/{id}`, `DELETE /owner/warehouses/{id}` |
+| Owner images | `POST /owner/warehouses/{warehouseId}/images`, `DELETE /owner/warehouses/{warehouseId}/images/{imageId}` |
+| Owner availability | `GET /owner/warehouses/{warehouseId}/blocked-dates`, `POST /owner/warehouses/{warehouseId}/blocked-dates`, `DELETE /owner/warehouses/{warehouseId}/blocked-dates/{id}` |
+| Owner bookings | `GET /owner/bookings` |
+| Admin | `GET /admin/warehouses/pending`, `POST /admin/warehouses/{id}/approve`, `POST /admin/warehouses/{id}/reject`, `POST /admin/images/{imageId}/reject`, `GET /admin/users`, `PUT /admin/users/{id}/block`, `GET /admin/stats` |
+
+## Known Limitations and Future Work
+
+- Payment confirmation depends on the browser calling `/payments/verify`. If the renter pays and closes the tab before verification, the booking can remain unconfirmed. Add Razorpay webhooks.
+- Refunds are manual. Add Razorpay refund API support for late or failed confirmations.
+- Photos are stored on local server disk under `wwwroot/uploads`. Move uploads to object storage for production.
+- JWTs are stored in `localStorage`. HttpOnly secure cookies would reduce exposure from XSS bugs.
+- Tokens are short-lived and there is no refresh-token flow.
+- There is no forgot-password flow or email verification.
+- Login endpoints do not have rate limiting.
+- Reviews are not moderated, edited or deleted.
+- Admin user data is loaded as one list and filtered in the frontend. Add backend paging for larger datasets.
+- Search is filter-based only. Add map, radius and availability-date search.
+- Payments are test-mode only. Live payments need Razorpay account activation, live keys and production webhook handling.
+
+## Author
+
+Prince Raj  
+GitHub: [prince-rajjjjj](https://github.com/prince-rajjjjj)

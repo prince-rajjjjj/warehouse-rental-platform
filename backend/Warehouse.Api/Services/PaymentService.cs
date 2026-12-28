@@ -21,6 +21,17 @@ public class PaymentResult<T>
     public static PaymentResult<T> Fail(int code, string message) => new() { StatusCode = code, Error = message };
 }
 
+public class PaymentWebhookResult
+{
+    public int StatusCode { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public string? Error { get; init; }
+    public bool Success => Error is null;
+
+    public static PaymentWebhookResult Ok(string status) => new() { StatusCode = 200, Status = status };
+    public static PaymentWebhookResult Fail(int code, string message) => new() { StatusCode = code, Error = message };
+}
+
 public class PaymentService
 {
     private readonly AppDbContext _db;
@@ -28,6 +39,7 @@ public class PaymentService
     private readonly ILogger<PaymentService> _logger;
     private readonly string _keyId;
     private readonly string _keySecret;
+    private readonly string _webhookSecret;
 
     public PaymentService(AppDbContext db, HttpClient http, IConfiguration config, ILogger<PaymentService> logger)
     {
@@ -36,6 +48,7 @@ public class PaymentService
         _logger = logger;
         _keyId = config["Razorpay:KeyId"] ?? "";
         _keySecret = config["Razorpay:KeySecret"] ?? "";
+        _webhookSecret = config["Razorpay:WebhookSecret"] ?? "";
     }
 
     public async Task<PaymentResult<OrderDto>> CreateOrderAsync(int renterId, int bookingId)
@@ -112,15 +125,137 @@ public class PaymentService
         if (!SignaturesMatch(expected, req.RazorpaySignature))
             return PaymentResult<string>.Fail(400, "Payment verification failed.");
 
-        // From here on the money really was paid.
-        payment.RazorpayPaymentId = req.RazorpayPaymentId;
+        var confirmation = await MarkPaidAndConfirmAsync(payment, booking, req.RazorpayPaymentId);
+        return confirmation switch
+        {
+            PaymentConfirmationStatus.Confirmed => PaymentResult<string>.Ok("Confirmed"),
+            PaymentConfirmationStatus.AlreadyConfirmed => PaymentResult<string>.Ok("Confirmed"),
+            PaymentConfirmationStatus.InactiveBooking => PaymentResult<string>.Fail(409,
+                "Payment received, but this booking is no longer active. Please contact support for a refund."),
+            PaymentConfirmationStatus.DatesTakenAfterHoldExpired => PaymentResult<string>.Fail(409,
+                "Your payment was received, but these dates were taken in the meantime. Please contact support for a refund."),
+            _ => PaymentResult<string>.Fail(500, "Payment was received but could not be finalized.")
+        };
+    }
+
+    public async Task<PaymentWebhookResult> HandleWebhookAsync(
+        string rawBody,
+        string? razorpaySignature,
+        string? razorpayEventId)
+    {
+        if (_webhookSecret == "")
+            return PaymentWebhookResult.Fail(500, "Razorpay webhooks are not configured.");
+
+        if (string.IsNullOrWhiteSpace(razorpaySignature))
+            return PaymentWebhookResult.Fail(400, "Missing Razorpay webhook signature.");
+
+        var expected = ComputeHmac(rawBody, _webhookSecret);
+        if (!SignaturesMatch(expected, razorpaySignature))
+            return PaymentWebhookResult.Fail(400, "Webhook signature verification failed.");
+
+        using var doc = JsonDocument.Parse(rawBody);
+        var root = doc.RootElement;
+        var eventName = root.TryGetProperty("event", out var eventElement)
+            ? eventElement.GetString()
+            : null;
+
+        return eventName switch
+        {
+            "payment.captured" or "order.paid" => await HandlePaidWebhookAsync(root, eventName, razorpayEventId),
+            "payment.failed" => await HandleFailedWebhookAsync(root, razorpayEventId),
+            _ => PaymentWebhookResult.Ok("Ignored")
+        };
+    }
+
+    private async Task<PaymentWebhookResult> HandlePaidWebhookAsync(
+        JsonElement root,
+        string eventName,
+        string? eventId)
+    {
+        if (!TryGetPaymentEntity(root, out var paymentEntity)
+            || !TryGetString(paymentEntity, "order_id", out var orderId)
+            || !TryGetString(paymentEntity, "id", out var paymentId))
+        {
+            _logger.LogWarning("Razorpay webhook {EventName}/{EventId} did not contain a payment id and order id.",
+                eventName, eventId);
+            return PaymentWebhookResult.Ok("Ignored");
+        }
+
+        var payment = await _db.Payments
+            .Include(p => p.Booking)
+            .FirstOrDefaultAsync(p => p.RazorpayOrderId == orderId);
+
+        if (payment is null)
+        {
+            _logger.LogWarning("Razorpay webhook {EventName}/{EventId} referenced unknown order {OrderId}.",
+                eventName, eventId, orderId);
+            return PaymentWebhookResult.Ok("Ignored");
+        }
+
+        if (TryGetAmountInPaise(paymentEntity, out var amountInPaise)
+            && amountInPaise != AmountInPaise(payment.Amount))
+        {
+            _logger.LogWarning(
+                "Razorpay webhook {EventName}/{EventId} amount mismatch for order {OrderId}. Expected {Expected}, got {Actual}.",
+                eventName, eventId, orderId, AmountInPaise(payment.Amount), amountInPaise);
+            return PaymentWebhookResult.Ok("Ignored");
+        }
+
+        var confirmation = await MarkPaidAndConfirmAsync(payment, payment.Booking, paymentId);
+
+        return confirmation switch
+        {
+            PaymentConfirmationStatus.Confirmed => PaymentWebhookResult.Ok("Confirmed"),
+            PaymentConfirmationStatus.AlreadyConfirmed => PaymentWebhookResult.Ok("AlreadyConfirmed"),
+            PaymentConfirmationStatus.InactiveBooking => PaymentWebhookResult.Ok("PaidButInactive"),
+            PaymentConfirmationStatus.DatesTakenAfterHoldExpired => PaymentWebhookResult.Ok("PaidNeedsRefund"),
+            _ => PaymentWebhookResult.Fail(500, "Payment was received but could not be finalized.")
+        };
+    }
+
+    private async Task<PaymentWebhookResult> HandleFailedWebhookAsync(JsonElement root, string? eventId)
+    {
+        if (!TryGetPaymentEntity(root, out var paymentEntity)
+            || !TryGetString(paymentEntity, "order_id", out var orderId))
+        {
+            _logger.LogWarning("Razorpay payment.failed webhook {EventId} did not contain an order id.", eventId);
+            return PaymentWebhookResult.Ok("Ignored");
+        }
+
+        var payment = await _db.Payments.FirstOrDefaultAsync(p => p.RazorpayOrderId == orderId);
+        if (payment is null || payment.Status == PaymentStatus.Paid)
+            return PaymentWebhookResult.Ok("Ignored");
+
+        if (TryGetString(paymentEntity, "id", out var paymentId))
+            payment.RazorpayPaymentId = paymentId;
+
+        payment.Status = PaymentStatus.Failed;
+        await _db.SaveChangesAsync();
+
+        return PaymentWebhookResult.Ok("FailedRecorded");
+    }
+
+    private async Task<PaymentConfirmationStatus> MarkPaidAndConfirmAsync(
+        Payment payment,
+        Booking booking,
+        string razorpayPaymentId)
+    {
+        if (payment.Status == PaymentStatus.Paid && booking.Status == BookingStatus.Confirmed)
+            return PaymentConfirmationStatus.AlreadyConfirmed;
+
+        payment.RazorpayPaymentId = razorpayPaymentId;
         payment.Status = PaymentStatus.Paid;
+
+        if (booking.Status == BookingStatus.Confirmed)
+        {
+            await _db.SaveChangesAsync();
+            return PaymentConfirmationStatus.AlreadyConfirmed;
+        }
 
         if (booking.Status != BookingStatus.PendingPayment)
         {
             await _db.SaveChangesAsync();
-            return PaymentResult<string>.Fail(409,
-                "Payment received, but this booking is no longer active. Please contact support for a refund.");
+            return PaymentConfirmationStatus.InactiveBooking;
         }
 
         var now = DateTime.UtcNow;
@@ -141,15 +276,14 @@ public class PaymentService
                 booking.Status = BookingStatus.Cancelled;
                 booking.HoldExpiresAt = null;
                 await _db.SaveChangesAsync();
-                return PaymentResult<string>.Fail(409,
-                    "Your payment was received, but these dates were taken in the meantime. Please contact support for a refund.");
+                return PaymentConfirmationStatus.DatesTakenAfterHoldExpired;
             }
         }
 
         booking.Status = BookingStatus.Confirmed;
         booking.HoldExpiresAt = null;
         await _db.SaveChangesAsync();
-        return PaymentResult<string>.Ok("Confirmed");
+        return PaymentConfirmationStatus.Confirmed;
     }
 
     private async Task<string?> CreateRazorpayOrderAsync(long amountInPaise, string receipt)
@@ -176,15 +310,66 @@ public class PaymentService
     // Razorpay's rule: HMAC-SHA256 of "orderId|paymentId", using the secret key.
     private string ComputeSignature(string orderId, string paymentId)
     {
-        var key = Encoding.UTF8.GetBytes(_keySecret);
-        var data = Encoding.UTF8.GetBytes($"{orderId}|{paymentId}");
-        return Convert.ToHexString(HMACSHA256.HashData(key, data)).ToLowerInvariant();
+        return ComputeHmac($"{orderId}|{paymentId}", _keySecret);
+    }
+
+    private static string ComputeHmac(string data, string secret)
+    {
+        var key = Encoding.UTF8.GetBytes(secret);
+        var bytes = Encoding.UTF8.GetBytes(data);
+        return Convert.ToHexString(HMACSHA256.HashData(key, bytes)).ToLowerInvariant();
     }
 
     private static bool SignaturesMatch(string expected, string actual)
     {
         var a = Encoding.UTF8.GetBytes(expected);
-        var b = Encoding.UTF8.GetBytes(actual.ToLowerInvariant());
+        var b = Encoding.UTF8.GetBytes(actual.Trim().ToLowerInvariant());
         return a.Length == b.Length && CryptographicOperations.FixedTimeEquals(a, b);
+    }
+
+    private static bool TryGetPaymentEntity(JsonElement root, out JsonElement paymentEntity)
+    {
+        paymentEntity = default;
+
+        if (root.TryGetProperty("payload", out var payload)
+            && payload.TryGetProperty("payment", out var payment)
+            && payment.TryGetProperty("entity", out paymentEntity))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryGetString(JsonElement element, string propertyName, out string value)
+    {
+        value = string.Empty;
+        if (!element.TryGetProperty(propertyName, out var property)
+            || property.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        value = property.GetString() ?? string.Empty;
+        return value != string.Empty;
+    }
+
+    private static bool TryGetAmountInPaise(JsonElement paymentEntity, out long amountInPaise)
+    {
+        amountInPaise = 0;
+        return paymentEntity.TryGetProperty("amount", out var amount)
+               && amount.ValueKind == JsonValueKind.Number
+               && amount.TryGetInt64(out amountInPaise);
+    }
+
+    private static long AmountInPaise(decimal amount) =>
+        (long)Math.Round(amount * 100m, MidpointRounding.AwayFromZero);
+
+    private enum PaymentConfirmationStatus
+    {
+        Confirmed,
+        AlreadyConfirmed,
+        InactiveBooking,
+        DatesTakenAfterHoldExpired
     }
 }

@@ -106,6 +106,9 @@ sequenceDiagram
     A->>D: Mark payment Paid and booking Confirmed
     A-->>W: Confirmed
     W-->>R: Show successful booking
+    P-->>A: POST /payments/webhook
+    A->>A: Verify webhook signature against raw body
+    A->>D: Idempotently confirm booking if browser verification was missed
 ```
 
 1. The renter creates a booking from the warehouse details page.
@@ -116,6 +119,7 @@ sequenceDiagram
 6. After successful payment, the frontend sends the Razorpay order id, payment id and signature to the API.
 7. The API recomputes the HMAC-SHA256 signature with the Razorpay secret.
 8. If verification succeeds, the booking becomes `Confirmed` and the hold is cleared.
+9. Razorpay can also call `/payments/webhook`; the API verifies the webhook signature and confirms the booking if the browser did not complete step 6.
 
 ### Listing and Photo Review
 
@@ -180,6 +184,7 @@ dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Da
 dotnet user-secrets set "Jwt:Key" "A_LONG_RANDOM_STRING_OF_AT_LEAST_32_CHARACTERS"
 dotnet user-secrets set "Razorpay:KeyId" "rzp_test_xxxxxxxx"
 dotnet user-secrets set "Razorpay:KeySecret" "your_test_key_secret"
+dotnet user-secrets set "Razorpay:WebhookSecret" "your_test_webhook_secret"
 ```
 
 Apply migrations and run the API:
@@ -233,6 +238,14 @@ Use Razorpay test mode. Example domestic test cards:
 
 Use any future expiry date and any 3-digit CVV, then choose success on the mock bank page. UPI test payments can use `success@razorpay`.
 
+For reliable payment confirmation, configure a Razorpay webhook in the Razorpay dashboard that points to:
+
+```text
+https://YOUR_API_HOST/payments/webhook
+```
+
+Subscribe to captured payment/order-paid events, and use the same webhook secret that is stored in `Razorpay:WebhookSecret`.
+
 ## Running Tests
 
 Backend tests:
@@ -257,7 +270,7 @@ Current backend tests cover pure booking rules: overlapping ranges, adjacent ran
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
 | Public | `GET /warehouses`, `GET /warehouses/{id}`, `GET /warehouses/{id}/availability`, `GET /warehouses/{id}/reviews` |
 | Renter bookings | `POST /bookings`, `GET /bookings/my`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel`, `POST /bookings/{id}/review` |
-| Payments | `POST /payments/create-order`, `POST /payments/verify` |
+| Payments | `POST /payments/create-order`, `POST /payments/verify`, `POST /payments/webhook` |
 | Owner warehouses | `GET /owner/warehouses`, `POST /owner/warehouses`, `GET /owner/warehouses/{id}`, `PUT /owner/warehouses/{id}`, `DELETE /owner/warehouses/{id}` |
 | Owner images | `POST /owner/warehouses/{warehouseId}/images`, `DELETE /owner/warehouses/{warehouseId}/images/{imageId}` |
 | Owner availability | `GET /owner/warehouses/{warehouseId}/blocked-dates`, `POST /owner/warehouses/{warehouseId}/blocked-dates`, `DELETE /owner/warehouses/{warehouseId}/blocked-dates/{id}` |
@@ -266,8 +279,7 @@ Current backend tests cover pure booking rules: overlapping ranges, adjacent ran
 
 ## Known Limitations and Future Work
 
-- Payment confirmation depends on the browser calling `/payments/verify`. If the renter pays and closes the tab before verification, the booking can remain unconfirmed. Add Razorpay webhooks.
-- Refunds are manual. Add Razorpay refund API support for late or failed confirmations.
+- Refunds are manual. If payment arrives after the hold expired and another booking took the dates, the booking is cancelled and support must refund the renter. Add Razorpay refund API support.
 - Photos are stored on local server disk under `wwwroot/uploads`. Move uploads to object storage for production.
 - JWTs are stored in `localStorage`. HttpOnly secure cookies would reduce exposure from XSS bugs.
 - Tokens are short-lived and there is no refresh-token flow.

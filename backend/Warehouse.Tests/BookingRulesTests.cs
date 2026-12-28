@@ -11,6 +11,8 @@ public class BookingRulesTests
     [InlineData("2026-12-10", "2026-12-24", "2026-12-24", "2027-01-07", false)] // back to back
     [InlineData("2026-12-10", "2026-12-24", "2026-12-01", "2026-12-10", false)] // back to back, before
     [InlineData("2026-12-10", "2026-12-24", "2027-02-01", "2027-02-15", false)] // far apart
+    [InlineData("2026-12-10", "2026-12-11", "2026-12-09", "2026-12-12", true)]  // small range inside larger
+    [InlineData("2026-12-10", "2026-12-24", "2026-12-09", "2026-12-11", true)]  // overlaps first day
     public void Overlaps_returns_expected_result(
         string aStart, string aEnd, string bStart, string bEnd, bool expected)
     {
@@ -27,6 +29,14 @@ public class BookingRulesTests
         var days = BookingRules.Days(new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 24));
 
         Assert.Equal(14, days);
+    }
+
+    [Theory]
+    [InlineData("2026-12-10", "2026-12-17", BookingRules.MinDays)]
+    [InlineData("2026-12-10", "2027-12-10", BookingRules.MaxDays)]
+    public void Days_matches_booking_boundaries(string start, string end, int expected)
+    {
+        Assert.Equal(expected, BookingRules.Days(DateOnly.Parse(start), DateOnly.Parse(end)));
     }
 
     [Theory]

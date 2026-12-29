@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Warehouse.Api.Data;
 using Warehouse.Api.Dtos;
@@ -14,12 +15,20 @@ public class WarehousesController : ControllerBase
 
     public WarehousesController(AppDbContext db) => _db = db;
 
+    private int? CurrentUserId =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    private bool IsRenter => User.IsInRole(UserRole.Renter.ToString());
+
     [HttpGet]
     public async Task<ActionResult<PagedResult<PublicWarehouseDto>>> Search(
         [FromQuery] WarehouseSearchQuery q)
     {
         if (q.RadiusKm.HasValue && (!q.Latitude.HasValue || !q.Longitude.HasValue))
-            return BadRequest(new { message = "Latitude and longitude are required for radius search." });
+        {
+            ModelState.AddModelError(nameof(q.RadiusKm), "Latitude and longitude are required for radius search.");
+            return ValidationProblem(ModelState);
+        }
 
         var query = _db.WarehouseListings
             .AsNoTracking()
@@ -75,6 +84,7 @@ public class WarehousesController : ControllerBase
             .Skip((q.Page - 1) * q.PageSize)
             .Take(q.PageSize)
             .ToListAsync();
+        await MarkSavedAsync(items);
 
         return Ok(new PagedResult<PublicWarehouseDto>
         {
@@ -110,6 +120,9 @@ public class WarehousesController : ControllerBase
                 ImageUrls = w.Images.Where(i => i.Status == ImageStatus.Approved).Select(i => i.Url).ToList()
             })
             .FirstOrDefaultAsync();
+
+        if (dto is not null)
+            await MarkSavedAsync([dto]);
 
         return dto is null ? NotFound() : Ok(dto);
     }
@@ -213,7 +226,7 @@ public class WarehousesController : ControllerBase
                 .Where(t => t.Length > 0)
                 .Take(8);
 
-    private static async Task<PagedResult<PublicWarehouseDto>> SearchWithinRadiusAsync(
+    private async Task<PagedResult<PublicWarehouseDto>> SearchWithinRadiusAsync(
         IQueryable<WarehouseListing> query,
         WarehouseSearchQuery q)
     {
@@ -225,6 +238,7 @@ public class WarehousesController : ControllerBase
                 .ToListAsync())
             .Where(w => DistanceKm(latitude, longitude, w.Latitude!.Value, w.Longitude!.Value) <= radiusKm)
             .ToList();
+        await MarkSavedAsync(matches);
 
         return new PagedResult<PublicWarehouseDto>
         {
@@ -251,4 +265,22 @@ public class WarehousesController : ControllerBase
     }
 
     private static double DegreesToRadians(double degrees) => degrees * Math.PI / 180.0;
+
+    private async Task MarkSavedAsync(List<PublicWarehouseDto> warehouses)
+    {
+        var userId = CurrentUserId;
+        if (!IsRenter || userId is null || warehouses.Count == 0)
+            return;
+
+        var ids = warehouses.Select(w => w.Id).ToList();
+        var savedIds = await _db.SavedWarehouses
+            .AsNoTracking()
+            .Where(s => s.UserId == userId.Value && ids.Contains(s.WarehouseListingId))
+            .Select(s => s.WarehouseListingId)
+            .ToListAsync();
+
+        var saved = savedIds.ToHashSet();
+        foreach (var warehouse in warehouses)
+            warehouse.IsSaved = saved.Contains(warehouse.Id);
+    }
 }

@@ -1,6 +1,8 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, input } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '@core/auth/auth.service';
+import { WarehouseService } from '@features/warehouses/warehouse.service';
 import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
 import { PublicWarehouse } from '@shared/models';
 import { StarRating } from '@shared/components/star-rating/star-rating';
@@ -11,6 +13,18 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
   template: `
     <article class="card">
       <div class="media">
+        @if (auth.hasRole('Renter')) {
+          <button
+            type="button"
+            class="save"
+            [class.saved]="saved()"
+            [disabled]="saving()"
+            (click)="toggleSaved($event)"
+          >
+            {{ saved() ? 'Saved' : 'Save' }}
+          </button>
+        }
+
         @if (warehouse().imageUrls.length > 0) {
           <img
             [src]="warehouse().imageUrls[0] | imageUrl"
@@ -94,6 +108,30 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
       color: var(--gh-text-muted);
       font-size: 14px;
     }
+    .save {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 3;
+      padding: 7px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      color: var(--gh-text);
+      background: rgba(15, 17, 17, 0.82);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .save.saved {
+      color: #111;
+      background: var(--gh-accent);
+      border-color: var(--gh-accent);
+    }
+    .save:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
 
     .body {
       flex: 1;
@@ -157,6 +195,7 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
       content: '';
       position: absolute;
       inset: 0;
+      z-index: 1;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -171,4 +210,34 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
 })
 export class WarehouseCard {
   warehouse = input.required<PublicWarehouse>();
+  auth = inject(AuthService);
+  private service = inject(WarehouseService);
+
+  saved = signal(false);
+  saving = signal(false);
+
+  ngOnInit(): void {
+    this.saved.set(this.warehouse().isSaved);
+  }
+
+  toggleSaved(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.saving()) return;
+
+    const next = !this.saved();
+    this.saving.set(true);
+    const request = next
+      ? this.service.save(this.warehouse().id)
+      : this.service.unsave(this.warehouse().id);
+
+    request.subscribe({
+      next: () => {
+        this.saved.set(next);
+        this.warehouse().isSaved = next;
+        this.saving.set(false);
+      },
+      error: () => this.saving.set(false),
+    });
+  }
 }

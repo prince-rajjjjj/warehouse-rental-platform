@@ -14,6 +14,9 @@ public class AppDbContext : DbContext
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<AuthEmailToken> AuthEmailTokens => Set<AuthEmailToken>();
+    public DbSet<SavedWarehouse> SavedWarehouses => Set<SavedWarehouse>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -104,6 +107,48 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(r => r.RenterId)
              .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<RefreshToken>(e =>
+        {
+            e.Property(t => t.TokenHash).HasMaxLength(128);
+            e.Property(t => t.SessionId).HasMaxLength(64);
+            e.HasIndex(t => t.TokenHash).IsUnique();
+            e.HasIndex(t => new { t.UserId, t.SessionId });
+
+            e.HasOne(t => t.User)
+             .WithMany(u => u.RefreshTokens)
+             .HasForeignKey(t => t.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<AuthEmailToken>(e =>
+        {
+            e.Property(t => t.Purpose).HasConversion<string>().HasMaxLength(40);
+            e.Property(t => t.TokenHash).HasMaxLength(128);
+            e.HasIndex(t => t.TokenHash).IsUnique();
+            e.HasIndex(t => new { t.UserId, t.Purpose });
+
+            e.HasOne(t => t.User)
+             .WithMany(u => u.AuthEmailTokens)
+             .HasForeignKey(t => t.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<SavedWarehouse>(e =>
+        {
+            e.HasKey(s => new { s.UserId, s.WarehouseListingId });
+            e.HasIndex(s => new { s.WarehouseListingId, s.UserId });
+
+            e.HasOne(s => s.User)
+             .WithMany(u => u.SavedWarehouses)
+             .HasForeignKey(s => s.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(s => s.WarehouseListing)
+             .WithMany(w => w.SavedByUsers)
+             .HasForeignKey(s => s.WarehouseListingId)
+             .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

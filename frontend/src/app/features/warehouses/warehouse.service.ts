@@ -13,6 +13,7 @@ import {
 export class WarehouseService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/warehouses`;
+  private savedUrl = `${environment.apiUrl}/saved-warehouses`;
 
   search(q: WarehouseSearchQuery) {
     let params = new HttpParams().set('page', q.page).set('pageSize', q.pageSize);
@@ -43,5 +44,17 @@ export class WarehouseService {
 
   getReviews(id: number) {
     return this.http.get<Review[]>(`${this.baseUrl}/${id}/reviews`);
+  }
+
+  getSaved() {
+    return this.http.get<PublicWarehouse[]>(this.savedUrl);
+  }
+
+  save(id: number) {
+    return this.http.post<void>(`${this.savedUrl}/${id}`, {});
+  }
+
+  unsave(id: number) {
+    return this.http.delete<void>(`${this.savedUrl}/${id}`);
   }
 }

@@ -26,15 +26,46 @@ export const routes: Routes = [
     canActivate: [guestGuard],
   },
   {
+    path: 'forgot-password',
+    loadComponent: () =>
+      import('@features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+  },
+  {
+    path: 'reset-password',
+    loadComponent: () =>
+      import('@features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+  },
+  {
+    path: 'verify-email',
+    loadComponent: () =>
+      import('@features/auth/verify-email/verify-email').then((m) => m.VerifyEmail),
+  },
+  {
+    path: 'verify-phone',
+    loadComponent: () =>
+      import('@features/auth/verify-phone/verify-phone').then((m) => m.VerifyPhone),
+  },
+  {
     path: 'owner',
     loadComponent: () =>
       import('@features/owner/owner-dashboard/owner-dashboard').then((m) => m.OwnerDashboard),
     canActivate: [authGuard, roleGuard('Owner')],
   },
   {
+    path: 'owner/profile',
+    loadComponent: () => import('@features/profile/profile').then((m) => m.Profile),
+    canActivate: [authGuard, roleGuard('Owner')],
+  },
+  {
     path: 'owner/bookings',
     loadComponent: () =>
       import('@features/owner/owner-bookings/owner-bookings').then((m) => m.OwnerBookings),
+    canActivate: [authGuard, roleGuard('Owner')],
+  },
+  {
+    path: 'owner/earnings',
+    loadComponent: () =>
+      import('@features/owner/owner-earnings/owner-earnings').then((m) => m.OwnerEarnings),
     canActivate: [authGuard, roleGuard('Owner')],
   },
   {
@@ -59,6 +90,23 @@ export const routes: Routes = [
     path: 'bookings',
     loadComponent: () =>
       import('@features/bookings/my-bookings/my-bookings').then((m) => m.MyBookings),
+    canActivate: [authGuard, roleGuard('Renter')],
+  },
+  {
+    path: 'bookings/:id/receipt',
+    loadComponent: () =>
+      import('@features/bookings/booking-receipt/booking-receipt').then((m) => m.BookingReceipt),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'renter/profile',
+    loadComponent: () => import('@features/profile/profile').then((m) => m.Profile),
+    canActivate: [authGuard, roleGuard('Renter')],
+  },
+  {
+    path: 'saved',
+    loadComponent: () =>
+      import('@features/warehouses/saved-warehouses/saved-warehouses').then((m) => m.SavedWarehouses),
     canActivate: [authGuard, roleGuard('Renter')],
   },
   {

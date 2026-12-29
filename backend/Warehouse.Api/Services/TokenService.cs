@@ -8,7 +8,7 @@ namespace Warehouse.Api.Services;
 
 public interface ITokenService
 {
-    (string Token, DateTime ExpiresAt) CreateToken(User user);
+    (string Token, DateTime ExpiresAt) CreateToken(User user, string sessionId);
 }
 
 public class TokenService : ITokenService
@@ -17,7 +17,9 @@ public class TokenService : ITokenService
 
     public TokenService(IConfiguration config) => _config = config;
 
-    public (string Token, DateTime ExpiresAt) CreateToken(User user)
+    public const string SessionClaim = "sid";
+
+    public (string Token, DateTime ExpiresAt) CreateToken(User user, string sessionId)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
         var minutes = int.Parse(_config["Jwt:ExpiryMinutes"] ?? "60");
@@ -30,7 +32,8 @@ public class TokenService : ITokenService
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Email, user.Email),
                 new Claim(ClaimTypes.Name, user.Name),
-                new Claim(ClaimTypes.Role, user.Role.ToString())
+                new Claim(ClaimTypes.Role, user.Role.ToString()),
+                new Claim(SessionClaim, sessionId)
             }),
             Expires = expires,
             Issuer = _config["Jwt:Issuer"],

@@ -1,8 +1,12 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Warehouse.Api.Models;
+using Warehouse.Api.Validation;
 
 namespace Warehouse.Api.Dtos;
 
+[NullableRange(nameof(MinSize), nameof(MaxSize), ErrorMessage = "Minimum size must be less than or equal to maximum size.")]
+[NullableRange(nameof(MinPrice), nameof(MaxPrice), ErrorMessage = "Minimum price must be less than or equal to maximum price.")]
+[CoordinatesTogether(ErrorMessage = "Latitude and longitude must be provided together.")]
 public class WarehouseSearchQuery
 {
     [StringLength(100)]
@@ -71,5 +75,6 @@ public class PublicWarehouseDto
     public string OwnerName { get; set; } = string.Empty;
     public double? AverageRating { get; set; }
     public int ReviewCount { get; set; }
+    public bool IsSaved { get; set; }
     public List<string> ImageUrls { get; set; } = new();
 }

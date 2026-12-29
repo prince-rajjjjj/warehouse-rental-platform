@@ -24,4 +24,5 @@ public class WarehouseListing
     public List<BlockedDate> BlockedDates { get; set; } = new();
     public List<Booking> Bookings { get; set; } = new();
     public List<Review> Reviews { get; set; } = new();
+    public List<SavedWarehouse> SavedByUsers { get; set; } = new();
 }

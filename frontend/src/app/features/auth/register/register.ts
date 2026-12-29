@@ -43,7 +43,14 @@ import { UserRole } from '@shared/models';
 
             <mat-form-field appearance="outline">
               <mat-label>Phone (optional)</mat-label>
-              <input matInput formControlName="phone" autocomplete="tel" />
+              <input
+                matInput
+                formControlName="phone"
+                autocomplete="tel"
+                inputmode="numeric"
+                maxlength="10"
+              />
+              <mat-error>Enter a valid 10-digit Indian mobile number</mat-error>
             </mat-form-field>
 
             <mat-form-field appearance="outline">
@@ -116,7 +123,7 @@ export class Register {
   form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email]],
-    phone: [''],
+    phone: ['', [Validators.pattern(/^[6-9]\d{9}$/)]],
     password: ['', [Validators.required, Validators.minLength(8)]],
     role: [
       (this.route.snapshot.queryParamMap.get('role') === 'Owner' ? 'Owner' : 'Renter') as UserRole,

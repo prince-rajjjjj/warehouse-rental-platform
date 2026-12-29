@@ -40,12 +40,19 @@ import { AuthService } from '@core/auth/auth.service';
             @if (user.role === 'Owner') {
               <a routerLink="/owner" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">My warehouses</a>
               <a routerLink="/owner/bookings" routerLinkActive="active">Bookings</a>
+              <a routerLink="/owner/earnings" routerLinkActive="active">Earnings</a>
             }
             @if (user.role === 'Admin') {
               <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Approvals</a>
               <a routerLink="/admin/users" routerLinkActive="active">Dashboard</a>
             }
-            <span class="user">{{ user.name }}</span>
+            @if (user.role === 'Renter') {
+              <a class="user-link" routerLink="/renter/profile" routerLinkActive="active">{{ user.name }}</a>
+            } @else if (user.role === 'Owner') {
+              <a class="user-link" routerLink="/owner/profile" routerLinkActive="active">{{ user.name }}</a>
+            } @else {
+              <span class="user">{{ user.name }}</span>
+            }
             <button type="button" class="logout" (click)="auth.logout()">Log out</button>
           } @else {
             <a routerLink="/login" routerLinkActive="active">Log in</a>
@@ -123,6 +130,10 @@ import { AuthService } from '@core/auth/auth.service';
     .links a:hover { color: var(--gh-accent); }
     .links a.active { color: var(--gh-accent); border-bottom-color: var(--gh-accent); }
     .user { font-size: 14px; color: var(--gh-text-muted); }
+    .user-link {
+      color: var(--gh-accent);
+      font-weight: 700;
+    }
     .logout {
       padding: 6px 0;
       font: inherit;

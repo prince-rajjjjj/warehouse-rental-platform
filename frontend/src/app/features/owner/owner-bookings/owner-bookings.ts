@@ -1,5 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -16,6 +17,7 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
   imports: [
     CurrencyPipe,
     DatePipe,
+    RouterLink,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
@@ -24,8 +26,15 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
   template: `
     <div class="page">
       <div class="header">
-        <h1>Bookings</h1>
-        <button mat-stroked-button (click)="load()" [disabled]="loading()">Refresh</button>
+        <div>
+          <p class="eyebrow">Owner workspace</p>
+          <h1>Bookings</h1>
+          <p class="subtitle">Monitor renter requests, payment status, and upcoming warehouse use.</p>
+        </div>
+        <div class="header-actions">
+          <a mat-stroked-button routerLink="/owner/earnings">Earnings</a>
+          <button mat-stroked-button (click)="load()" [disabled]="loading()">Refresh</button>
+        </div>
       </div>
 
       @if (error()) {
@@ -33,43 +42,64 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
       }
 
       @if (loading()) {
-        <p>Loading...</p>
+        <p class="muted">Loading bookings...</p>
       } @else if (items().length === 0) {
-        <p>No one has booked your warehouses yet.</p>
+        <mat-card class="empty">
+          <mat-card-content>
+            <h2>No bookings yet</h2>
+            <p class="muted">Booking requests will appear here when renters reserve your warehouses.</p>
+            <a mat-flat-button routerLink="/owner">Review warehouses</a>
+          </mat-card-content>
+        </mat-card>
       } @else {
         <div class="summary">
           <mat-card>
             <mat-card-content>
-              <div class="number">{{ confirmedCount() }}</div>
-              <div class="label">Confirmed bookings</div>
+              <div class="label">All requests</div>
+              <div class="number">{{ items().length }}</div>
             </mat-card-content>
           </mat-card>
           <mat-card>
             <mat-card-content>
+              <div class="label">Paid bookings</div>
+              <div class="number">{{ confirmedCount() }}</div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card>
+            <mat-card-content>
+              <div class="label">Confirmed amount</div>
               <div class="number">
                 {{ confirmedTotal() | currency: 'INR' : 'symbol' : '1.0-0' }}
               </div>
-              <div class="label">Total confirmed amount</div>
             </mat-card-content>
           </mat-card>
           <mat-card>
             <mat-card-content>
-              <div class="number">{{ awaitingCount() }}</div>
               <div class="label">Awaiting payment</div>
+              <div class="number">{{ awaitingCount() }}</div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card>
+            <mat-card-content>
+              <div class="label">In progress</div>
+              <div class="number">{{ inProgressCount() }}</div>
             </mat-card-content>
           </mat-card>
         </div>
 
-        <mat-form-field appearance="outline" class="filter">
-          <mat-label>Show</mat-label>
-          <mat-select [value]="filter()" (selectionChange)="filter.set($event.value)">
-            <mat-option value="All">All bookings</mat-option>
-            <mat-option value="Confirmed">Confirmed</mat-option>
-            <mat-option value="Completed">Completed</mat-option>
-            <mat-option value="PendingPayment">Awaiting payment</mat-option>
-            <mat-option value="Closed">Cancelled or expired</mat-option>
-          </mat-select>
-        </mat-form-field>
+        <div class="toolbar">
+          <mat-form-field appearance="outline" class="filter">
+            <mat-label>Show</mat-label>
+            <mat-select [value]="filter()" (selectionChange)="filter.set($event.value)">
+              <mat-option value="All">All bookings</mat-option>
+              <mat-option value="Confirmed">Confirmed</mat-option>
+              <mat-option value="Completed">Completed</mat-option>
+              <mat-option value="PendingPayment">Awaiting payment</mat-option>
+              <mat-option value="Closed">Cancelled or expired</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <p class="muted">{{ visible().length }} showing</p>
+        </div>
 
         @if (visible().length === 0) {
           <p class="muted">No bookings match this filter.</p>
@@ -78,26 +108,36 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
         <div class="list">
           @for (b of visible(); track b.id) {
             <mat-card class="card">
-              <mat-card-header>
-                <mat-card-title>{{ b.warehouseTitle }}</mat-card-title>
-                <mat-card-subtitle>{{ b.warehouseCity }}</mat-card-subtitle>
-              </mat-card-header>
               <mat-card-content>
-                <p>
+                <div class="booking-head">
+                  <div>
+                    <h2>{{ b.warehouseTitle }}</h2>
+                    <p class="muted">{{ b.warehouseCity }} · Booked {{ b.createdAt | date: 'dd MMM yyyy' }}</p>
+                  </div>
+                  <div class="amount">
+                    <strong>{{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+                    <span>{{ b.days }} day{{ b.days === 1 ? '' : 's' }}</span>
+                  </div>
+                </div>
+
+                <div class="chips">
                   <span class="badge" [class]="'badge ' + b.status">{{ label(b.status) }}</span>
                   @if (phase(b); as p) {
                     <span class="phase">{{ p }}</span>
                   }
-                </p>
-                <p>
-                  {{ b.startDate | date: 'dd MMM yyyy' }} to
-                  {{ b.endDate | date: 'dd MMM yyyy' }} ({{ b.days }} days)
-                </p>
-                <p class="total">{{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</p>
+                </div>
 
-                <p class="renter">
-                  Renter: <strong>{{ b.renterName }}</strong>
-                </p>
+                <dl class="details">
+                  <div>
+                    <dt>Dates</dt>
+                    <dd>{{ b.startDate | date: 'dd MMM yyyy' }} to {{ b.endDate | date: 'dd MMM yyyy' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Renter</dt>
+                    <dd>{{ b.renterName || 'Renter' }}</dd>
+                  </div>
+                </dl>
+
                 @if (b.status === 'Confirmed' || b.status === 'Completed') {
                   <p class="contact">
                     @if (b.renterEmail) {
@@ -109,6 +149,11 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
                       >
                     }
                   </p>
+                  <div class="card-actions">
+                    <a mat-stroked-button [routerLink]="['/bookings', b.id, 'receipt']">
+                      View receipt
+                    </a>
+                  </div>
                 } @else if (b.status === 'PendingPayment') {
                   <p class="muted">Contact details appear after the renter pays.</p>
                 }
@@ -121,28 +166,72 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
   `,
   styles: `
     .page {
-      padding: 24px 16px;
-      max-width: 900px;
+      padding: 32px 16px 72px;
+      max-width: 1040px;
       margin: 0 auto;
     }
     .header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--gh-accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    h1,
+    h2 {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--gh-text-muted);
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
     }
     .summary {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 16px;
-      margin: 16px 0;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin: 16px 0 20px;
+    }
+    .summary mat-card-content {
+      display: grid;
+      gap: 8px;
     }
     .number {
-      font-size: 24px;
-      font-weight: 600;
+      color: var(--gh-accent);
+      font-size: clamp(1.4rem, 2vw, 2rem);
+      font-weight: 800;
+      line-height: 1;
     }
     .label {
       color: var(--gh-text-muted);
       font-size: 13px;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
     }
     .filter {
       width: 260px;
@@ -155,11 +244,58 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
     .card {
       padding: 8px;
     }
-    .total {
-      font-weight: 600;
+    .booking-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: start;
+    }
+    .amount {
+      display: grid;
+      justify-items: end;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .amount strong {
+      font-size: 22px;
+    }
+    .amount span {
+      color: var(--gh-text-muted);
+      font-size: 12px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 16px 0;
+    }
+    .details {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 0;
+    }
+    .details div {
+      padding: 12px;
+      border: 1px solid var(--gh-border-soft);
+      border-radius: 8px;
+    }
+    dt {
+      color: var(--gh-text-muted);
+      font-size: 12px;
+    }
+    dd {
+      margin: 4px 0 0;
+      font-weight: 700;
     }
     .contact a {
       color: inherit;
+    }
+    .card-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 14px;
     }
     .muted {
       color: var(--gh-text-muted);
@@ -168,7 +304,6 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
       color: var(--gh-error);
     }
     .phase {
-      margin-left: 8px;
       font-size: 13px;
       color: var(--gh-text-muted);
     }
@@ -196,6 +331,43 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
       background: var(--gh-neutral-bg);
       color: var(--gh-text-muted);
     }
+    .empty {
+      max-width: 560px;
+    }
+    .empty p {
+      margin: 10px 0 18px;
+    }
+    @media (max-width: 900px) {
+      .summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .header {
+        flex-direction: column;
+      }
+      .header-actions {
+        justify-content: flex-start;
+      }
+    }
+    @media (max-width: 620px) {
+      .summary,
+      .details,
+      .booking-head {
+        grid-template-columns: 1fr;
+      }
+      .toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .filter {
+        width: 100%;
+      }
+      .amount {
+        justify-items: start;
+      }
+      .card-actions {
+        justify-content: flex-start;
+      }
+    }
   `,
 })
 export class OwnerBookings {
@@ -222,6 +394,7 @@ export class OwnerBookings {
   confirmedCount = computed(() => this.confirmed().length);
   confirmedTotal = computed(() => this.confirmed().reduce((sum, b) => sum + b.totalAmount, 0));
   awaitingCount = computed(() => this.items().filter((b) => b.status === 'PendingPayment').length);
+  inProgressCount = computed(() => this.confirmed().filter((b) => this.phase(b) === 'In progress').length);
 
   constructor() {
     this.load();

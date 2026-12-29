@@ -51,13 +51,22 @@ public class OwnerBlockedDatesController : ControllerBase
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         if (req.StartDate < today)
-            return BadRequest(new { message = "The first day can't be in the past." });
+        {
+            ModelState.AddModelError(nameof(req.StartDate), "The first day can't be in the past.");
+            return ValidationProblem(ModelState);
+        }
 
         if (req.EndDate < req.StartDate)
-            return BadRequest(new { message = "The last day can't be before the first day." });
+        {
+            ModelState.AddModelError(nameof(req.EndDate), "The last day can't be before the first day.");
+            return ValidationProblem(ModelState);
+        }
 
         if (req.EndDate.DayNumber - req.StartDate.DayNumber + 1 > MaxDays)
-            return BadRequest(new { message = $"You can block at most {MaxDays} days at once." });
+        {
+            ModelState.AddModelError(nameof(req.EndDate), $"You can block at most {MaxDays} days at once.");
+            return ValidationProblem(ModelState);
+        }
 
         try
         {

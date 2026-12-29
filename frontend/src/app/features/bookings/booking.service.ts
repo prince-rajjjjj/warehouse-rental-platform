@@ -16,6 +16,10 @@ export class BookingService {
     return this.http.get<Booking[]>(`${this.baseUrl}/my`);
   }
 
+  getOne(id: number) {
+    return this.http.get<Booking>(`${this.baseUrl}/${id}`);
+  }
+
   cancel(id: number) {
     return this.http.post<void>(`${this.baseUrl}/${id}/cancel`, {});
   }

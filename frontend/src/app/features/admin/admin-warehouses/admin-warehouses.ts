@@ -1,5 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { Observable } from 'rxjs';
@@ -10,45 +11,107 @@ import { extractError } from '@core/http/http-error';
 
 @Component({
   selector: 'app-admin-warehouses',
-  imports: [CurrencyPipe, ImageUrlPipe, MatCardModule, MatButtonModule],
+  imports: [CurrencyPipe, ImageUrlPipe, RouterLink, MatCardModule, MatButtonModule],
   template: `
     <div class="page">
-      <h1>Waiting for review</h1>
+      <header class="header">
+        <div>
+          <p class="eyebrow">Admin control</p>
+          <h1>Review queue</h1>
+          <p class="subtitle">Approve new listings, changed warehouse details, and uploaded photos.</p>
+        </div>
+        <div class="header-actions">
+          <a mat-stroked-button routerLink="/admin/users">Dashboard</a>
+          <button mat-stroked-button type="button" (click)="load()" [disabled]="busy() || loading()">
+            Refresh
+          </button>
+        </div>
+      </header>
 
       @if (error()) {
         <p class="error">{{ error() }}</p>
       }
 
       @if (loading()) {
-        <p>Loading...</p>
+        <p class="muted">Loading review queue...</p>
       } @else if (items().length === 0) {
-        <p>Nothing is waiting for review.</p>
+        <mat-card class="empty">
+          <mat-card-content>
+            <h2>Nothing is waiting for review</h2>
+            <p class="muted">New owner listings and pending photos will appear here.</p>
+            <a mat-flat-button routerLink="/admin/users">Open dashboard</a>
+          </mat-card-content>
+        </mat-card>
       } @else {
+        <section class="stats" aria-label="Review summary">
+          <mat-card>
+            <mat-card-content>
+              <strong>{{ items().length }}</strong>
+              <span>Total items</span>
+            </mat-card-content>
+          </mat-card>
+          <mat-card>
+            <mat-card-content>
+              <strong>{{ listingReviewCount() }}</strong>
+              <span>Listing reviews</span>
+            </mat-card-content>
+          </mat-card>
+          <mat-card>
+            <mat-card-content>
+              <strong>{{ photoOnlyCount() }}</strong>
+              <span>Photo-only reviews</span>
+            </mat-card-content>
+          </mat-card>
+          <mat-card>
+            <mat-card-content>
+              <strong>{{ pendingPhotoCount() }}</strong>
+              <span>Pending photos</span>
+            </mat-card-content>
+          </mat-card>
+        </section>
+
         <div class="list">
           @for (w of items(); track w.id) {
             <mat-card class="card">
-              <mat-card-header>
-                <mat-card-title>{{ w.title }}</mat-card-title>
-                <mat-card-subtitle>{{ w.address }}, {{ w.city }}</mat-card-subtitle>
-              </mat-card-header>
               <mat-card-content>
-                <p>
+                <div class="card-head">
+                  <div>
+                    <h2>{{ w.title }}</h2>
+                    <p class="muted">{{ w.address }}, {{ w.city }}</p>
+                  </div>
                   <span class="tag" [class.listing]="w.listingNeedsReview">
                     {{ w.listingNeedsReview ? 'New or changed listing' : 'New photos only' }}
                   </span>
-                </p>
-                <p>{{ w.description }}</p>
-                <p>
-                  {{ w.sizeSqFt }} sq ft &middot; {{ w.type }} &middot;
-                  {{ w.pricePerMonth | currency: 'INR' : 'symbol' : '1.0-0' }} / month
-                </p>
+                </div>
+
+                <p class="description">{{ w.description }}</p>
+
+                <dl class="facts">
+                  <div>
+                    <dt>Size</dt>
+                    <dd>{{ w.sizeSqFt }} sq ft</dd>
+                  </div>
+                  <div>
+                    <dt>Type</dt>
+                    <dd>{{ w.type }}</dd>
+                  </div>
+                  <div>
+                    <dt>Rent</dt>
+                    <dd>{{ w.pricePerMonth | currency: 'INR' : 'symbol' : '1.0-0' }} / month</dd>
+                  </div>
+                  <div>
+                    <dt>Owner</dt>
+                    <dd>{{ w.ownerName }}</dd>
+                  </div>
+                </dl>
+
                 @if (w.amenities) {
-                  <p>Amenities: {{ w.amenities }}</p>
+                  <p class="amenities">Amenities: {{ w.amenities }}</p>
                 }
-                <p class="muted">Owner: {{ w.ownerName }} ({{ w.ownerEmail }})</p>
+                <p class="muted">Contact: {{ w.ownerEmail }}</p>
 
                 @if (w.imageUrls.length > 0) {
-                  <h4>Photos already public</h4>
+                  <h3>Photos already public</h3>
                   <div class="thumbs">
                     @for (url of w.imageUrls; track url) {
                       <img [src]="url | imageUrl" alt="Approved photo" />
@@ -56,7 +119,7 @@ import { extractError } from '@core/http/http-error';
                   </div>
                 }
 
-                <h4>New photos to review</h4>
+                <h3>New photos to review</h3>
                 @if (w.pendingImages.length === 0) {
                   <p class="muted">No new photos.</p>
                 } @else {
@@ -90,9 +153,69 @@ import { extractError } from '@core/http/http-error';
   `,
   styles: `
     .page {
-      padding: 24px 16px;
-      max-width: 900px;
+      padding: 32px 16px 72px;
+      max-width: 1080px;
       margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--gh-accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    h1,
+    h2,
+    h3 {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+    }
+    h2 {
+      font-size: 22px;
+    }
+    h3 {
+      margin: 18px 0 10px;
+      font-size: 15px;
+    }
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--gh-text-muted);
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stats mat-card-content {
+      display: grid;
+      gap: 8px;
+    }
+    .stats strong {
+      color: var(--gh-accent);
+      font-size: clamp(1.4rem, 2vw, 2rem);
+      line-height: 1;
+    }
+    .stats span {
+      color: var(--gh-text-muted);
+      font-size: 13px;
     }
     .list {
       display: flex;
@@ -102,16 +225,46 @@ import { extractError } from '@core/http/http-error';
     .card {
       padding: 8px;
     }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .description {
+      margin: 0 0 16px;
+    }
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 0 0 14px;
+    }
+    .facts div {
+      border: 1px solid var(--gh-border-soft);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    dt {
+      color: var(--gh-text-muted);
+      font-size: 12px;
+    }
+    dd {
+      margin: 4px 0 0;
+      font-weight: 700;
+    }
+    .amenities {
+      color: var(--gh-text-muted);
+    }
     .muted {
       color: var(--gh-text-muted);
     }
     .error {
       color: var(--gh-error);
     }
-    h4 {
-      margin: 16px 0 8px;
-    }
     .tag {
+      flex: 0 0 auto;
       padding: 2px 10px;
       border-radius: 12px;
       font-size: 12px;
@@ -139,6 +292,39 @@ import { extractError } from '@core/http/http-error';
       border-radius: 8px;
       display: block;
     }
+    .empty {
+      max-width: 560px;
+    }
+    .empty p {
+      margin: 10px 0 18px;
+    }
+    @media (max-width: 860px) {
+      .header,
+      .card-head {
+        flex-direction: column;
+      }
+      .header-actions {
+        justify-content: flex-start;
+      }
+      .stats,
+      .facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 560px) {
+      .stats,
+      .facts {
+        grid-template-columns: 1fr;
+      }
+      img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+      }
+      .thumb {
+        width: 100%;
+      }
+    }
   `,
 })
 export class AdminWarehouses {
@@ -148,6 +334,11 @@ export class AdminWarehouses {
   loading = signal(true);
   error = signal<string | null>(null);
   busy = signal(false);
+  listingReviewCount = computed(() => this.items().filter((w) => w.listingNeedsReview).length);
+  photoOnlyCount = computed(() => this.items().filter((w) => !w.listingNeedsReview).length);
+  pendingPhotoCount = computed(() =>
+    this.items().reduce((sum, w) => sum + w.pendingImages.length, 0),
+  );
 
   constructor() {
     this.load();
@@ -180,7 +371,8 @@ export class AdminWarehouses {
     });
   }
 
-  private load(): void {
+  load(): void {
+    this.loading.set(true);
     this.service.getPending().subscribe({
       next: (list) => {
         this.items.set(list);

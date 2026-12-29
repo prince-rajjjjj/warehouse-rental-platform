@@ -1,8 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Warehouse.Api.Models;
+using Warehouse.Api.Validation;
 
 namespace Warehouse.Api.Dtos;
 
+[CoordinatesTogether(ErrorMessage = "Latitude and longitude must be provided together.")]
 public class WarehouseRequest
 {
     [Required, StringLength(200, MinimumLength = 5)]

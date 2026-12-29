@@ -13,6 +13,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 
 - Search approved warehouses by city, warehouse type, size, price, availability date, amenities and optional latitude/longitude radius, with URL query filters, sorting and paging.
 - View warehouse details, approved photos, amenities, owner display name, ratings and reviews.
+- Save warehouses to a renter wishlist and return to them from the Saved page.
 - Reserve a date range. Dates are held for 15 minutes while payment is pending.
 - Pay through Razorpay checkout from the My bookings page.
 - Cancel unpaid bookings.
@@ -41,7 +42,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 | --- | --- |
 | Backend | ASP.NET Core Web API, .NET 10 |
 | Database | PostgreSQL with Entity Framework Core and Npgsql |
-| Auth | JWT bearer tokens, BCrypt password hashing, role-based authorization |
+| Auth | JWT bearer tokens, rotating refresh tokens, server-side session revocation, demo email verification/reset links, BCrypt password hashing, role-based authorization |
 | Frontend | Angular 21, standalone components, signals, lazy-loaded routes |
 | UI | Angular Material |
 | Payments | Razorpay order creation and server-side signature verification |
@@ -56,10 +57,12 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 erDiagram
     USER ||--o{ WAREHOUSE_LISTING : owns
     USER ||--o{ BOOKING : rents
+    USER ||--o{ SAVED_WAREHOUSE : saves
     WAREHOUSE_LISTING ||--o{ WAREHOUSE_IMAGE : has
     WAREHOUSE_LISTING ||--o{ BLOCKED_DATE : blocks
     WAREHOUSE_LISTING ||--o{ BOOKING : receives
     WAREHOUSE_LISTING ||--o{ REVIEW : has
+    WAREHOUSE_LISTING ||--o{ SAVED_WAREHOUSE : saved_as
     BOOKING ||--o{ PAYMENT : paid_by
     BOOKING ||--o| REVIEW : reviewed_in
 ```
@@ -212,6 +215,24 @@ dotnet run --launch-profile https
 
 The API runs at `https://localhost:7235` when using the included HTTPS launch profile. In development, Scalar API docs are available at `https://localhost:7235/scalar/v1`.
 
+### Demo Image Storage
+
+For the free live demo, uploaded warehouse photos are intentionally kept under `backend/Warehouse.Api/wwwroot/uploads` and committed to the repository. This lets the deployed demo show the same warehouse images without needing S3, Azure Blob or another paid storage service.
+
+Before deploying the demo, create any extra sample warehouses, upload their photos locally, verify the files appear in `backend/Warehouse.Api/wwwroot/uploads`, and commit those image files with the database/demo seed state you plan to use. New uploads made after deployment may be lost on free hosting if the server restarts or redeploys.
+
+### Demo Email Links
+
+Email verification and forgot-password use real single-use tokens stored in the database, but the demo does not send paid email. The backend prints verification and reset links to its console logs as `DEMO EMAIL` messages.
+
+For local development the links point to `http://localhost:4200`. For a hosted frontend, set:
+
+```bash
+dotnet user-secrets set "App:FrontendUrl" "https://YOUR_FRONTEND_HOST"
+```
+
+On free hosting, set the same `App__FrontendUrl` environment variable so generated links open the deployed Angular app.
+
 ### 3. Configure the Frontend
 
 The frontend API URL is configured in `frontend/src/environments/environment.ts`:
@@ -282,8 +303,9 @@ Backend tests cover booking rules, booking creation, payment webhook handling, i
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/verify-email`, `POST /auth/resend-verification`, `GET /auth/me` |
 | Public | `GET /warehouses`, `GET /warehouses/{id}`, `GET /warehouses/{id}/availability`, `GET /warehouses/{id}/reviews` |
+| Saved warehouses | `GET /saved-warehouses`, `POST /saved-warehouses/{warehouseId}`, `DELETE /saved-warehouses/{warehouseId}` |
 | Renter bookings | `POST /bookings`, `GET /bookings/my`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel`, `POST /bookings/{id}/review` |
 | Payments | `POST /payments/create-order`, `POST /payments/verify`, `POST /payments/webhook` |
 | Owner warehouses | `GET /owner/warehouses`, `POST /owner/warehouses`, `GET /owner/warehouses/{id}`, `PUT /owner/warehouses/{id}`, `DELETE /owner/warehouses/{id}` |
@@ -295,14 +317,13 @@ Backend tests cover booking rules, booking creation, payment webhook handling, i
 ## Known Limitations and Future Work
 
 - Refunds are manual. If payment arrives after the hold expired and another booking took the dates, the booking is cancelled and support must refund the renter. Add Razorpay refund API support.
-- Photos are stored on local server disk under `wwwroot/uploads`. Move uploads to object storage for production.
-- JWTs are stored in `localStorage`. HttpOnly secure cookies would reduce exposure from XSS bugs.
-- Tokens are short-lived and there is no refresh-token flow.
-- There is no forgot-password flow or email verification.
+- Demo photos are committed under `backend/Warehouse.Api/wwwroot/uploads` so the free live demo keeps its images. Runtime uploads on free hosting may still be temporary; move uploads to object storage for production.
+- Email delivery is demo-mode console logging. Use SMTP, SendGrid, Resend or another provider for production email delivery.
+- JWTs and refresh tokens are stored in `localStorage`. HttpOnly secure cookies would reduce exposure from XSS bugs.
 - Login endpoints do not have rate limiting.
 - Reviews are not moderated, edited or deleted.
 - Admin user data is loaded as one list and filtered in the frontend. Add backend paging for larger datasets.
-- Search is filter-based only. Add map, radius and availability-date search.
+- Search is filter-based only. Add a map view if location browsing becomes important.
 - Payments are test-mode only. Live payments need Razorpay account activation, live keys and production webhook handling.
 
 ## Author

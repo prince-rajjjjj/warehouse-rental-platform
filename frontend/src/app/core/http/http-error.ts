@@ -6,5 +6,7 @@ export function extractError(e: any): string {
     const first = (Object.values(errors).flat() as unknown[])[0];
     if (first) return String(first);
   }
+  if (e?.error?.detail) return e.error.detail;
+  if (e?.error?.title) return e.error.title;
   return 'Something went wrong. Please try again.';
 }

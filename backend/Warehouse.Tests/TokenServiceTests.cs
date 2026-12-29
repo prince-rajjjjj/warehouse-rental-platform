@@ -28,7 +28,7 @@ public class TokenServiceTests
             Name = "Prince Raj",
             Email = "prince@example.com",
             Role = UserRole.Owner
-        });
+        }, "session-123");
         var after = DateTime.UtcNow.AddMinutes(31);
 
         var jwt = new JsonWebTokenHandler().ReadJsonWebToken(token);
@@ -40,5 +40,6 @@ public class TokenServiceTests
         Assert.Equal("prince@example.com", jwt.Claims.Single(c => c.Type == ClaimTypes.Email).Value);
         Assert.Equal("Prince Raj", jwt.Claims.Single(c => c.Type == ClaimTypes.Name).Value);
         Assert.Equal("Owner", jwt.Claims.Single(c => c.Type == ClaimTypes.Role).Value);
+        Assert.Equal("session-123", jwt.Claims.Single(c => c.Type == TokenService.SessionClaim).Value);
     }
 }

@@ -17,10 +17,50 @@ namespace Warehouse.Api.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Warehouse.Api.Models.AuthEmailToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Purpose");
+
+                    b.ToTable("AuthEmailTokens");
+                });
 
             modelBuilder.Entity("Warehouse.Api.Models.BlockedDate", b =>
                 {
@@ -127,6 +167,49 @@ namespace Warehouse.Api.Migrations
                     b.ToTable("Payments");
                 });
 
+            modelBuilder.Entity("Warehouse.Api.Models.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SessionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "SessionId");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("Warehouse.Api.Models.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -165,6 +248,24 @@ namespace Warehouse.Api.Migrations
                     b.ToTable("Reviews");
                 });
 
+            modelBuilder.Entity("Warehouse.Api.Models.SavedWarehouse", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WarehouseListingId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "WarehouseListingId");
+
+                    b.HasIndex("WarehouseListingId", "UserId");
+
+                    b.ToTable("SavedWarehouses");
+                });
+
             modelBuilder.Entity("Warehouse.Api.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -181,6 +282,12 @@ namespace Warehouse.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool>("EmailVerified")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("EmailVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("IsBlocked")
                         .HasColumnType("boolean");
 
@@ -195,6 +302,12 @@ namespace Warehouse.Api.Migrations
 
                     b.Property<string>("Phone")
                         .HasColumnType("text");
+
+                    b.Property<bool>("PhoneVerified")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("PhoneVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -303,6 +416,17 @@ namespace Warehouse.Api.Migrations
                     b.ToTable("WarehouseListings");
                 });
 
+            modelBuilder.Entity("Warehouse.Api.Models.AuthEmailToken", b =>
+                {
+                    b.HasOne("Warehouse.Api.Models.User", "User")
+                        .WithMany("AuthEmailTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Warehouse.Api.Models.BlockedDate", b =>
                 {
                     b.HasOne("Warehouse.Api.Models.WarehouseListing", "WarehouseListing")
@@ -344,6 +468,17 @@ namespace Warehouse.Api.Migrations
                     b.Navigation("Booking");
                 });
 
+            modelBuilder.Entity("Warehouse.Api.Models.RefreshToken", b =>
+                {
+                    b.HasOne("Warehouse.Api.Models.User", "User")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Warehouse.Api.Models.Review", b =>
                 {
                     b.HasOne("Warehouse.Api.Models.Booking", "Booking")
@@ -367,6 +502,25 @@ namespace Warehouse.Api.Migrations
                     b.Navigation("Booking");
 
                     b.Navigation("Renter");
+
+                    b.Navigation("WarehouseListing");
+                });
+
+            modelBuilder.Entity("Warehouse.Api.Models.SavedWarehouse", b =>
+                {
+                    b.HasOne("Warehouse.Api.Models.User", "User")
+                        .WithMany("SavedWarehouses")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Warehouse.Api.Models.WarehouseListing", "WarehouseListing")
+                        .WithMany("SavedByUsers")
+                        .HasForeignKey("WarehouseListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
 
                     b.Navigation("WarehouseListing");
                 });
@@ -402,7 +556,13 @@ namespace Warehouse.Api.Migrations
 
             modelBuilder.Entity("Warehouse.Api.Models.User", b =>
                 {
+                    b.Navigation("AuthEmailTokens");
+
                     b.Navigation("Bookings");
+
+                    b.Navigation("RefreshTokens");
+
+                    b.Navigation("SavedWarehouses");
 
                     b.Navigation("Warehouses");
                 });
@@ -416,6 +576,8 @@ namespace Warehouse.Api.Migrations
                     b.Navigation("Images");
 
                     b.Navigation("Reviews");
+
+                    b.Navigation("SavedByUsers");
                 });
 #pragma warning restore 612, 618
         }

@@ -14,7 +14,7 @@ export const authGuard: CanActivateFn = () => {
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return auth.hasValidSession() ? router.createUrlTree(['/']) : true;
+  return auth.isSignedIn() ? router.createUrlTree(['/']) : true;
 };
 
 export const roleGuard = (...roles: UserRole[]): CanActivateFn => () => {

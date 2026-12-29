@@ -34,6 +34,11 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
       } @else if (w(); as w) {
         <h1>{{ w.title }}</h1>
         <p class="muted">{{ w.address }}, {{ w.city }}</p>
+        @if (auth.hasRole('Renter')) {
+          <button mat-stroked-button type="button" (click)="toggleSaved()">
+            {{ w.isSaved ? 'Saved warehouse' : 'Save warehouse' }}
+          </button>
+        }
 
         <app-photo-gallery [images]="w.imageUrls" [title]="w.title" />
 
@@ -158,6 +163,7 @@ export class WarehouseDetails {
   w = signal<PublicWarehouse | null>(null);
   loading = signal(true);
   error = signal<string | null>(null);
+  saving = signal(false);
 
   amenities() {
     const text = this.w()?.amenities;
@@ -183,6 +189,28 @@ export class WarehouseDetails {
       error: (e) => {
         this.error.set(e?.status === 404 ? 'This warehouse was not found.' : extractError(e));
         this.loading.set(false);
+      },
+    });
+  }
+
+  toggleSaved(): void {
+    const warehouse = this.w();
+    if (!warehouse || this.saving()) return;
+
+    const next = !warehouse.isSaved;
+    this.saving.set(true);
+    const request = next
+      ? this.service.save(warehouse.id)
+      : this.service.unsave(warehouse.id);
+
+    request.subscribe({
+      next: () => {
+        this.w.set({ ...warehouse, isSaved: next });
+        this.saving.set(false);
+      },
+      error: (e) => {
+        this.error.set(extractError(e));
+        this.saving.set(false);
       },
     });
   }

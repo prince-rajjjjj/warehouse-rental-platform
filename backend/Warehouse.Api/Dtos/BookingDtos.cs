@@ -1,7 +1,9 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
+using Warehouse.Api.Validation;
 
 namespace Warehouse.Api.Dtos;
 
+[DateRange(nameof(StartDate), nameof(EndDate), ErrorMessage = "End date must be after start date.")]
 public class CreateBookingRequest
 {
     [Range(1, int.MaxValue)]
@@ -15,12 +17,16 @@ public class CreateBookingRequest
 public class BookingDto
 {
     public int Id { get; set; }
+    public string ReceiptNumber { get; set; } = string.Empty;
     public int WarehouseId { get; set; }
     public string WarehouseTitle { get; set; } = string.Empty;
     public string WarehouseCity { get; set; } = string.Empty;
+    public int RenterId { get; set; }
     public string? RenterName { get; set; }
     public string? RenterEmail { get; set; }
     public string? RenterPhone { get; set; }
+    public int OwnerId { get; set; }
+    public string? OwnerName { get; set; }
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public int Days { get; set; }

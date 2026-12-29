@@ -39,6 +39,7 @@ public class BookingsController : ControllerBase
         var booking = await _db.Bookings
             .AsNoTracking()
             .Include(b => b.WarehouseListing)
+                .ThenInclude(w => w.Owner)
             .Include(b => b.Review)
             .Include(b => b.Renter)
             .FirstAsync(b => b.Id == result.Booking.Id);
@@ -55,7 +56,9 @@ public class BookingsController : ControllerBase
         var items = await _db.Bookings
             .AsNoTracking()
             .Include(b => b.WarehouseListing)
+                .ThenInclude(w => w.Owner)
             .Include(b => b.Review)
+            .Include(b => b.Renter)
             .Where(b => b.RenterId == CurrentUserId)
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync();
@@ -72,6 +75,7 @@ public class BookingsController : ControllerBase
         var items = await _db.Bookings
             .AsNoTracking()
             .Include(b => b.WarehouseListing)
+                .ThenInclude(w => w.Owner)
             .Include(b => b.Review)
             .Include(b => b.Renter)
             .Where(b => b.WarehouseListing.OwnerId == CurrentUserId)
@@ -89,6 +93,7 @@ public class BookingsController : ControllerBase
         var b = await _db.Bookings
             .AsNoTracking()
             .Include(x => x.WarehouseListing)
+                .ThenInclude(w => w.Owner)
             .Include(x => x.Review)
             .Include(x => x.Renter)
             .FirstOrDefaultAsync(x => x.Id == id);
@@ -173,12 +178,16 @@ public class BookingsController : ControllerBase
         return new BookingDto
         {
             Id = b.Id,
+            ReceiptNumber = $"GH-REC-{b.CreatedAt:yyyyMMdd}-{b.Id:D6}",
             WarehouseId = b.WarehouseListingId,
             WarehouseTitle = b.WarehouseListing.Title,
             WarehouseCity = b.WarehouseListing.City,
+            RenterId = b.RenterId,
             RenterName = b.Renter?.Name,
             RenterEmail = paid ? b.Renter?.Email : null,
             RenterPhone = paid ? b.Renter?.Phone : null,
+            OwnerId = b.WarehouseListing.OwnerId,
+            OwnerName = b.WarehouseListing.Owner?.Name,
             CanReview = paid
                 && b.StartDate <= DateOnly.FromDateTime(DateTime.UtcNow)
                 && b.Review is null,

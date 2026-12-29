@@ -5,12 +5,17 @@ export interface User {
   name: string;
   email: string;
   phone?: string | null;
+  phoneVerified: boolean;
   role: UserRole;
+  emailVerified: boolean;
+  createdAt: string;
 }
 
 export interface AuthResponse {
   token: string;
   expiresAt: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
   user: User;
 }
 
@@ -25,6 +30,17 @@ export interface RegisterRequest {
 export interface LoginRequest {
   email: string;
   password: string;
+}
+
+export interface UpdateContactRequest {
+  email: string;
+  phone?: string | null;
+}
+
+export interface UpdateContactResponse {
+  user: User;
+  emailVerificationLink?: string | null;
+  phoneVerificationLink?: string | null;
 }
 
 export type WarehouseType = 'Dry' | 'Cold' | 'Mixed';
@@ -66,6 +82,7 @@ export interface PublicWarehouse {
   ownerName: string;
   averageRating: number | null;
   reviewCount: number;
+  isSaved: boolean;
   imageUrls: string[];
 }
 
@@ -114,6 +131,7 @@ export interface CreateBookingRequest {
 
 export interface Booking {
   id: number;
+  receiptNumber: string;
   warehouseId: number;
   warehouseTitle: string;
   warehouseCity: string;
@@ -124,9 +142,12 @@ export interface Booking {
   status: string;
   holdExpiresAt: string | null;
   createdAt: string;
+  renterId: number;
   renterName?: string | null;
   renterEmail?: string | null;
   renterPhone?: string | null;
+  ownerId: number;
+  ownerName?: string | null;
   canReview?: boolean;
   reviewRating?: number | null;
 }

@@ -43,6 +43,8 @@ import { extractError } from '@core/http/http-error';
               <mat-error>Password is required</mat-error>
             </mat-form-field>
 
+            <a class="forgot-link" routerLink="/forgot-password">Forgot password?</a>
+
             @if (error()) {
               <p class="error">{{ error() }}</p>
             }
@@ -72,6 +74,11 @@ import { extractError } from '@core/http/http-error';
       flex-direction: column;
       gap: 8px;
       margin-top: 16px;
+    }
+    .forgot-link {
+      align-self: flex-end;
+      margin: -4px 0 8px;
+      font-size: 14px;
     }
     .error {
       color: var(--gh-error);

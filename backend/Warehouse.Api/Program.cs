@@ -18,6 +18,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<AuthSessionService>();
+builder.Services.AddScoped<AuthEmailService>();
 
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<BookingLifecycleService>();
@@ -55,15 +57,29 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 }
 
                 var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                var blocked = await db.Users
+                var user = await db.Users
                     .AsNoTracking()
                     .Where(u => u.Id == userId)
-                    .Select(u => (bool?)u.IsBlocked)
+                    .Select(u => new { u.IsBlocked })
                     .FirstOrDefaultAsync();
 
                 // blocked is null when the user no longer exists
-                if (blocked is null || blocked == true)
+                if (user is null || user.IsBlocked)
+                {
                     ctx.Fail("The account is blocked or no longer exists.");
+                    return;
+                }
+
+                var sessionId = ctx.Principal?.FindFirstValue(TokenService.SessionClaim);
+                if (string.IsNullOrWhiteSpace(sessionId))
+                {
+                    ctx.Fail("The session is invalid.");
+                    return;
+                }
+
+                var sessions = ctx.HttpContext.RequestServices.GetRequiredService<AuthSessionService>();
+                if (!await sessions.IsSessionActiveAsync(userId, sessionId))
+                    ctx.Fail("The session has expired or was revoked.");
             }
         };
     });

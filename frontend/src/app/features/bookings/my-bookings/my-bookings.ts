@@ -58,6 +58,13 @@ import { extractError } from '@core/http/http-error';
                   </button>
                 </mat-card-actions>
               }
+              @if (b.status === 'Confirmed' || b.status === 'Completed') {
+                <mat-card-actions>
+                  <a mat-stroked-button [routerLink]="['/bookings', b.id, 'receipt']">
+                    View receipt
+                  </a>
+                </mat-card-actions>
+              }
               @if (b.canReview) {
                 <mat-card-actions>
                   <button mat-stroked-button (click)="review(b)">Write a review</button>

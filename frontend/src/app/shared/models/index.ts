@@ -82,6 +82,12 @@ export interface WarehouseSearchQuery {
   type?: WarehouseType | '';
   minPrice?: number | null;
   maxPrice?: number | null;
+  maxSize?: number | null;
+  availableOn?: string | null;
+  amenities?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  radiusKm?: number | null;
   sort?: string;
   page: number;
   pageSize: number;

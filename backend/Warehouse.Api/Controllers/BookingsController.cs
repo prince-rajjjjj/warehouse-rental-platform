@@ -16,11 +16,13 @@ public class BookingsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly BookingService _bookings;
+    private readonly BookingLifecycleService _lifecycle;
 
-    public BookingsController(AppDbContext db, BookingService bookings)
+    public BookingsController(AppDbContext db, BookingService bookings, BookingLifecycleService lifecycle)
     {
         _db = db;
         _bookings = bookings;
+        _lifecycle = lifecycle;
     }
 
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -48,6 +50,8 @@ public class BookingsController : ControllerBase
     [Authorize(Roles = "Renter")]
     public async Task<ActionResult<List<BookingDto>>> GetMine()
     {
+        await _lifecycle.ApplyAsync(DateTime.UtcNow, HttpContext.RequestAborted);
+
         var items = await _db.Bookings
             .AsNoTracking()
             .Include(b => b.WarehouseListing)
@@ -63,6 +67,8 @@ public class BookingsController : ControllerBase
     [Authorize(Roles = "Owner")]
     public async Task<ActionResult<List<BookingDto>>> GetForOwner()
     {
+        await _lifecycle.ApplyAsync(DateTime.UtcNow, HttpContext.RequestAborted);
+
         var items = await _db.Bookings
             .AsNoTracking()
             .Include(b => b.WarehouseListing)
@@ -78,6 +84,8 @@ public class BookingsController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<BookingDto>> GetOne(int id)
     {
+        await _lifecycle.ApplyAsync(DateTime.UtcNow, HttpContext.RequestAborted);
+
         var b = await _db.Bookings
             .AsNoTracking()
             .Include(x => x.WarehouseListing)
@@ -115,14 +123,16 @@ public class BookingsController : ControllerBase
     [Authorize(Roles = "Renter")]
     public async Task<IActionResult> AddReview(int id, ReviewRequest req)
     {
+        await _lifecycle.ApplyAsync(DateTime.UtcNow, HttpContext.RequestAborted);
+
         var b = await _db.Bookings
             .Include(x => x.Review)
             .FirstOrDefaultAsync(x => x.Id == id && x.RenterId == CurrentUserId);
 
         if (b is null) return NotFound();
 
-        if (b.Status != BookingStatus.Confirmed)
-            return Conflict(new { message = "Only confirmed bookings can be reviewed." });
+        if (b.Status != BookingStatus.Confirmed && b.Status != BookingStatus.Completed)
+            return Conflict(new { message = "Only paid bookings can be reviewed." });
 
         // Stricter option: compare with b.EndDate to allow reviews only after the rental is over.
         if (b.StartDate > DateOnly.FromDateTime(DateTime.UtcNow))
@@ -155,6 +165,7 @@ public class BookingsController : ControllerBase
 
     private static BookingDto ToDto(Booking b)
     {
+        var paid = b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed;
         var expired = b.Status == BookingStatus.PendingPayment
                       && b.HoldExpiresAt is not null
                       && b.HoldExpiresAt <= DateTime.UtcNow;
@@ -166,11 +177,11 @@ public class BookingsController : ControllerBase
             WarehouseTitle = b.WarehouseListing.Title,
             WarehouseCity = b.WarehouseListing.City,
             RenterName = b.Renter?.Name,
-            RenterEmail = b.Status == BookingStatus.Confirmed ? b.Renter?.Email : null,
-            RenterPhone = b.Status == BookingStatus.Confirmed ? b.Renter?.Phone : null,
-            CanReview = b.Status == BookingStatus.Confirmed
-            && b.StartDate <= DateOnly.FromDateTime(DateTime.UtcNow)
-            && b.Review is null,
+            RenterEmail = paid ? b.Renter?.Email : null,
+            RenterPhone = paid ? b.Renter?.Phone : null,
+            CanReview = paid
+                && b.StartDate <= DateOnly.FromDateTime(DateTime.UtcNow)
+                && b.Review is null,
             ReviewRating = b.Review?.Rating,
             StartDate = b.StartDate,
             EndDate = b.EndDate,

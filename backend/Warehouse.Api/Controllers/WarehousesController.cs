@@ -18,6 +18,9 @@ public class WarehousesController : ControllerBase
     public async Task<ActionResult<PagedResult<PublicWarehouseDto>>> Search(
         [FromQuery] WarehouseSearchQuery q)
     {
+        if (q.RadiusKm.HasValue && (!q.Latitude.HasValue || !q.Longitude.HasValue))
+            return BadRequest(new { message = "Latitude and longitude are required for radius search." });
+
         var query = _db.WarehouseListings
             .AsNoTracking()
             .Where(w => w.Status == ListingStatus.Approved);
@@ -34,6 +37,27 @@ public class WarehousesController : ControllerBase
         if (q.MaxPrice.HasValue) query = query.Where(w => w.PricePerMonth <= q.MaxPrice.Value);
         if (q.Type.HasValue) query = query.Where(w => w.Type == q.Type.Value);
 
+        if (q.AvailableOn.HasValue)
+        {
+            var day = q.AvailableOn.Value;
+            var now = DateTime.UtcNow;
+
+            query = query.Where(w =>
+                !w.Bookings.Any(b =>
+                    b.StartDate <= day
+                    && b.EndDate > day
+                    && (b.Status == BookingStatus.Confirmed
+                        || b.Status == BookingStatus.Pending
+                        || (b.Status == BookingStatus.PendingPayment && b.HoldExpiresAt > now)))
+                && !w.BlockedDates.Any(d => d.StartDate <= day && d.EndDate >= day));
+        }
+
+        foreach (var amenity in SplitTerms(q.Amenities))
+        {
+            var pattern = $"%{EscapeLike(amenity)}%";
+            query = query.Where(w => w.Amenities != null && EF.Functions.ILike(w.Amenities, pattern));
+        }
+
         query = q.Sort switch
         {
             "priceAsc" => query.OrderBy(w => w.PricePerMonth).ThenBy(w => w.Id),
@@ -42,29 +66,14 @@ public class WarehousesController : ControllerBase
             _ => query.OrderByDescending(w => w.CreatedAt).ThenBy(w => w.Id)
         };
 
+        if (q.RadiusKm.HasValue)
+            return Ok(await SearchWithinRadiusAsync(query, q));
+
         var total = await query.CountAsync();
 
-        var items = await query
+        var items = await ToPublicDto(query)
             .Skip((q.Page - 1) * q.PageSize)
             .Take(q.PageSize)
-            .Select(w => new PublicWarehouseDto
-            {
-                Id = w.Id,
-                Title = w.Title,
-                Description = w.Description,
-                City = w.City,
-                Address = w.Address,
-                Latitude = w.Latitude,
-                Longitude = w.Longitude,
-                SizeSqFt = w.SizeSqFt,
-                PricePerMonth = w.PricePerMonth,
-                Type = w.Type,
-                Amenities = w.Amenities,
-                OwnerName = w.Owner.Name,
-                AverageRating = w.Reviews.Average(r => (double?)r.Rating),
-                ReviewCount = w.Reviews.Count,
-                ImageUrls = w.Images.Where(i => i.Status == ImageStatus.Approved).Select(i => i.Url).ToList()
-            })
             .ToListAsync();
 
         return Ok(new PagedResult<PublicWarehouseDto>
@@ -176,4 +185,70 @@ public class WarehousesController : ControllerBase
     // Stops "%" and "_" typed by a user from acting as wildcards.
     private static string EscapeLike(string s) =>
         s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    private static IQueryable<PublicWarehouseDto> ToPublicDto(IQueryable<WarehouseListing> query) =>
+        query.Select(w => new PublicWarehouseDto
+        {
+            Id = w.Id,
+            Title = w.Title,
+            Description = w.Description,
+            City = w.City,
+            Address = w.Address,
+            Latitude = w.Latitude,
+            Longitude = w.Longitude,
+            SizeSqFt = w.SizeSqFt,
+            PricePerMonth = w.PricePerMonth,
+            Type = w.Type,
+            Amenities = w.Amenities,
+            OwnerName = w.Owner.Name,
+            AverageRating = w.Reviews.Average(r => (double?)r.Rating),
+            ReviewCount = w.Reviews.Count,
+            ImageUrls = w.Images.Where(i => i.Status == ImageStatus.Approved).Select(i => i.Url).ToList()
+        });
+
+    private static IEnumerable<string> SplitTerms(string? text) =>
+        string.IsNullOrWhiteSpace(text)
+            ? []
+            : text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(t => t.Length > 0)
+                .Take(8);
+
+    private static async Task<PagedResult<PublicWarehouseDto>> SearchWithinRadiusAsync(
+        IQueryable<WarehouseListing> query,
+        WarehouseSearchQuery q)
+    {
+        var latitude = q.Latitude!.Value;
+        var longitude = q.Longitude!.Value;
+        var radiusKm = q.RadiusKm!.Value;
+
+        var matches = (await ToPublicDto(query.Where(w => w.Latitude.HasValue && w.Longitude.HasValue))
+                .ToListAsync())
+            .Where(w => DistanceKm(latitude, longitude, w.Latitude!.Value, w.Longitude!.Value) <= radiusKm)
+            .ToList();
+
+        return new PagedResult<PublicWarehouseDto>
+        {
+            Items = matches
+                .Skip((q.Page - 1) * q.PageSize)
+                .Take(q.PageSize)
+                .ToList(),
+            Page = q.Page,
+            PageSize = q.PageSize,
+            TotalCount = matches.Count
+        };
+    }
+
+    private static double DistanceKm(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double earthRadiusKm = 6371.0;
+        var dLat = DegreesToRadians(lat2 - lat1);
+        var dLon = DegreesToRadians(lon2 - lon1);
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
+            + Math.Cos(DegreesToRadians(lat1)) * Math.Cos(DegreesToRadians(lat2))
+            * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+
+        return earthRadiusKm * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+    }
+
+    private static double DegreesToRadians(double degrees) => degrees * Math.PI / 180.0;
 }

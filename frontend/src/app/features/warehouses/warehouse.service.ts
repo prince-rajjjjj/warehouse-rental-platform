@@ -20,8 +20,14 @@ export class WarehouseService {
     if (q.city?.trim()) params = params.set('city', q.city.trim());
     if (q.type) params = params.set('type', q.type);
     if (q.minSize != null) params = params.set('minSize', q.minSize);
+    if (q.maxSize != null) params = params.set('maxSize', q.maxSize);
     if (q.minPrice != null) params = params.set('minPrice', q.minPrice);
     if (q.maxPrice != null) params = params.set('maxPrice', q.maxPrice);
+    if (q.availableOn) params = params.set('availableOn', q.availableOn);
+    if (q.amenities?.trim()) params = params.set('amenities', q.amenities.trim());
+    if (q.latitude != null) params = params.set('latitude', q.latitude);
+    if (q.longitude != null) params = params.set('longitude', q.longitude);
+    if (q.radiusKm != null) params = params.set('radiusKm', q.radiusKm);
     if (q.sort) params = params.set('sort', q.sort);
 
     return this.http.get<PagedResult<PublicWarehouse>>(this.baseUrl, { params });

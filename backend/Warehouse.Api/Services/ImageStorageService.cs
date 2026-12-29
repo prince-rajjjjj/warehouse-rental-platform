@@ -1,4 +1,4 @@
-﻿namespace Warehouse.Api.Services;
+namespace Warehouse.Api.Services;
 
 public class ImageSaveResult
 {

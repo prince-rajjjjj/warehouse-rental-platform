@@ -11,7 +11,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 
 ### Renters
 
-- Search approved warehouses by city, warehouse type, minimum size and maximum price, with sorting and paging.
+- Search approved warehouses by city, warehouse type, size, price, availability date, amenities and optional latitude/longitude radius, with URL query filters, sorting and paging.
 - View warehouse details, approved photos, amenities, owner display name, ratings and reviews.
 - Reserve a date range. Dates are held for 15 minutes while payment is pending.
 - Pay through Razorpay checkout from the My bookings page.
@@ -72,8 +72,21 @@ erDiagram
 - Booking price is calculated on the server as `monthly price * days / 30`, rounded to 2 decimals.
 - Booking creation runs inside a serializable PostgreSQL transaction.
 - Confirmed bookings and active payment holds block overlapping dates.
-- Expired payment holds are ignored by availability checks and display as expired in the UI.
+- Expired payment holds are ignored by availability checks and are automatically cancelled by the booking lifecycle job.
+- Confirmed bookings are automatically marked `Completed` after their exclusive `EndDate`.
 - Owner blocked dates are also checked before a booking is created.
+
+### Booking Lifecycle
+
+The API runs a background booking lifecycle job every 5 minutes by default. It can also run before booking read endpoints return data, so the UI does not depend only on the background timer.
+
+```text
+PendingPayment -> Cancelled   when the 15-minute payment hold expires
+PendingPayment -> Confirmed   when Razorpay verification or webhook confirmation succeeds
+Confirmed      -> Completed   when EndDate is today or earlier
+```
+
+Created Razorpay payment records are marked `Failed` when their unpaid booking hold expires. Completed bookings still expose renter contact details to owners and can still be reviewed by renters.
 
 ### Booking and Payment Flow
 
@@ -109,6 +122,7 @@ sequenceDiagram
     P-->>A: POST /payments/webhook
     A->>A: Verify webhook signature against raw body
     A->>D: Idempotently confirm booking if browser verification was missed
+    A->>D: Lifecycle job cancels expired holds and completes ended bookings
 ```
 
 1. The renter creates a booking from the warehouse details page.
@@ -120,6 +134,7 @@ sequenceDiagram
 7. The API recomputes the HMAC-SHA256 signature with the Razorpay secret.
 8. If verification succeeds, the booking becomes `Confirmed` and the hold is cleared.
 9. Razorpay can also call `/payments/webhook`; the API verifies the webhook signature and confirms the booking if the browser did not complete step 6.
+10. The booking lifecycle job later marks unpaid expired holds as `Cancelled` and ended confirmed bookings as `Completed`.
 
 ### Listing and Photo Review
 
@@ -261,7 +276,7 @@ cd frontend
 npm test
 ```
 
-Current backend tests cover pure booking rules: overlapping ranges, adjacent ranges, day counting and price calculation.
+Backend tests cover booking rules, booking creation, payment webhook handling, image storage, and token creation. Frontend tests cover app bootstrapping and shared date utilities.
 
 ## API Overview
 

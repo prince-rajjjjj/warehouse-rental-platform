@@ -115,6 +115,10 @@ import { extractError } from '@core/http/http-error';
       background: var(--gh-ok-bg);
       color: var(--gh-ok-text);
     }
+    .badge.Completed {
+      background: var(--gh-neutral-bg);
+      color: var(--gh-text-muted);
+    }
     .badge.Cancelled,
     .badge.Expired {
       background: var(--gh-neutral-bg);

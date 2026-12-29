@@ -22,6 +22,20 @@ public class WarehouseSearchQuery
 
     public WarehouseType? Type { get; set; }
 
+    public DateOnly? AvailableOn { get; set; }
+
+    [StringLength(200)]
+    public string? Amenities { get; set; }
+
+    [Range(-90, 90)]
+    public double? Latitude { get; set; }
+
+    [Range(-180, 180)]
+    public double? Longitude { get; set; }
+
+    [Range(1, 500)]
+    public double? RadiusKm { get; set; }
+
     // newest (default), priceAsc, priceDesc, sizeDesc
     public string? Sort { get; set; }
 

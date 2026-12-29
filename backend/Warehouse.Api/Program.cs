@@ -20,6 +20,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<ITokenService, TokenService>();
 
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<BookingLifecycleService>();
+builder.Services.Configure<BookingLifecycleOptions>(builder.Configuration.GetSection("BookingLifecycle"));
+builder.Services.AddHostedService<BookingLifecycleWorker>();
 
 builder.Services.AddSingleton<ImageStorageService>();
 

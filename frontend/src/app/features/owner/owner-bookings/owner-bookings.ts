@@ -9,7 +9,7 @@ import { extractError } from '@core/http/http-error';
 import { Booking } from '@shared/models';
 import { toIsoDate } from '@shared/utils/date-utils';
 
-type Filter = 'All' | 'Confirmed' | 'PendingPayment' | 'Closed';
+type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
 
 @Component({
   selector: 'app-owner-bookings',
@@ -65,6 +65,7 @@ type Filter = 'All' | 'Confirmed' | 'PendingPayment' | 'Closed';
           <mat-select [value]="filter()" (selectionChange)="filter.set($event.value)">
             <mat-option value="All">All bookings</mat-option>
             <mat-option value="Confirmed">Confirmed</mat-option>
+            <mat-option value="Completed">Completed</mat-option>
             <mat-option value="PendingPayment">Awaiting payment</mat-option>
             <mat-option value="Closed">Cancelled or expired</mat-option>
           </mat-select>
@@ -97,7 +98,7 @@ type Filter = 'All' | 'Confirmed' | 'PendingPayment' | 'Closed';
                 <p class="renter">
                   Renter: <strong>{{ b.renterName }}</strong>
                 </p>
-                @if (b.status === 'Confirmed') {
+                @if (b.status === 'Confirmed' || b.status === 'Completed') {
                   <p class="contact">
                     @if (b.renterEmail) {
                       <a [href]="'mailto:' + b.renterEmail">{{ b.renterEmail }}</a>
@@ -185,6 +186,10 @@ type Filter = 'All' | 'Confirmed' | 'PendingPayment' | 'Closed';
       background: var(--gh-ok-bg);
       color: var(--gh-ok-text);
     }
+    .badge.Completed {
+      background: var(--gh-neutral-bg);
+      color: var(--gh-text-muted);
+    }
     .badge.Cancelled,
     .badge.Expired,
     .badge.Rejected {
@@ -211,7 +216,9 @@ export class OwnerBookings {
     });
   });
 
-  confirmed = computed(() => this.items().filter((b) => b.status === 'Confirmed'));
+  confirmed = computed(() =>
+    this.items().filter((b) => b.status === 'Confirmed' || b.status === 'Completed'),
+  );
   confirmedCount = computed(() => this.confirmed().length);
   confirmedTotal = computed(() => this.confirmed().reduce((sum, b) => sum + b.totalAmount, 0));
   awaitingCount = computed(() => this.items().filter((b) => b.status === 'PendingPayment').length);
@@ -224,8 +231,9 @@ export class OwnerBookings {
     return status === 'PendingPayment' ? 'Awaiting payment' : status;
   }
 
-  // For confirmed bookings: has the rental started, is it running, or is it over?
+  // For paid bookings: has the rental started, is it running, or is it over?
   phase(b: Booking): string {
+    if (b.status === 'Completed') return 'Rental ended';
     if (b.status !== 'Confirmed') return '';
     const today = toIsoDate(new Date());
     if (today < b.startDate) return 'Upcoming';

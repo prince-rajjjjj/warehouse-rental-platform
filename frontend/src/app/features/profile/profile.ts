@@ -225,23 +225,65 @@ import { Booking, OwnerWarehouse, PublicWarehouse, User } from '@shared/models';
             </mat-card-content>
           </mat-card>
 
-          <mat-card>
+          <mat-card class="profile-insights">
             <mat-card-header>
-              <mat-card-title>{{ u.role === 'Owner' ? 'Owner tools' : 'Renter tools' }}</mat-card-title>
+              <mat-card-title>Profile summary</mat-card-title>
             </mat-card-header>
             <mat-card-content>
+              <div class="status-list">
+                <div>
+                  <span>Email</span>
+                  <strong [class.ok]="u.emailVerified">{{ u.emailVerified ? 'Verified' : 'Needs verification' }}</strong>
+                </div>
+                <div>
+                  <span>Phone</span>
+                  <strong [class.ok]="u.phoneVerified">{{ u.phoneVerified ? 'Verified' : (u.phone ? 'Needs verification' : 'Not added') }}</strong>
+                </div>
+                <div>
+                  <span>Member since</span>
+                  <strong>{{ u.createdAt | date: 'dd MMM yyyy' }}</strong>
+                </div>
+              </div>
+
               @if (u.role === 'Owner') {
-                <div class="actions">
-                  <a mat-flat-button routerLink="/owner">My warehouses</a>
-                  <a mat-stroked-button routerLink="/owner/new">Add warehouse</a>
-                  <a mat-stroked-button routerLink="/owner/bookings">Booking requests</a>
-                  <a mat-stroked-button routerLink="/owner/earnings">Earnings dashboard</a>
+                <div class="activity-panel">
+                  <h3>Owner activity</h3>
+                  <div>
+                    <span>Approved listings</span>
+                    <strong>{{ approvedWarehouseCount() }}</strong>
+                  </div>
+                  <div>
+                    <span>Waiting approval</span>
+                    <strong>{{ ownerWarehouses().length - approvedWarehouseCount() }}</strong>
+                  </div>
+                  <div>
+                    <span>Total requests</span>
+                    <strong>{{ ownerBookings().length }}</strong>
+                  </div>
+                </div>
+              } @else if (u.role === 'Renter') {
+                <div class="activity-panel">
+                  <h3>Renter activity</h3>
+                  <div>
+                    <span>Confirmed bookings</span>
+                    <strong>{{ confirmedBookingCount() }}</strong>
+                  </div>
+                  <div>
+                    <span>Total bookings</span>
+                    <strong>{{ renterBookings().length }}</strong>
+                  </div>
+                  <div>
+                    <span>Saved warehouses</span>
+                    <strong>{{ savedWarehouses().length }}</strong>
+                  </div>
                 </div>
               } @else {
-                <div class="actions">
-                  <a mat-flat-button routerLink="/bookings">My bookings</a>
-                  <a mat-stroked-button routerLink="/saved">Saved warehouses</a>
-                  <a mat-stroked-button routerLink="/warehouses">Browse warehouses</a>
+                <div class="activity-panel">
+                  <h3>Admin activity</h3>
+                  <div>
+                    <span>Workspace</span>
+                    <strong>Admin</strong>
+                  </div>
                 </div>
               }
             </mat-card-content>
@@ -422,10 +464,45 @@ import { Booking, OwnerWarehouse, PublicWarehouse, User } from '@shared/models';
       gap: 8px;
       padding-top: 4px;
     }
-    .actions {
+    .profile-insights {
+      position: sticky;
+      top: 88px;
+    }
+    .status-list,
+    .activity-panel {
       display: grid;
       gap: 12px;
       margin-top: 16px;
+    }
+    .status-list > div,
+    .activity-panel > div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--gh-border-soft);
+    }
+    .status-list span,
+    .activity-panel span {
+      color: var(--gh-text-muted);
+      font-size: 14px;
+    }
+    .status-list strong,
+    .activity-panel strong {
+      text-align: right;
+      font-weight: 800;
+    }
+    .status-list strong.ok {
+      color: var(--gh-success);
+    }
+    .activity-panel {
+      margin-top: 28px;
+      padding-top: 6px;
+    }
+    .activity-panel h3 {
+      margin: 0;
+      font-size: 18px;
     }
     .error {
       color: var(--gh-error);

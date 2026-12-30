@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using Warehouse.Api.Data;
+using Warehouse.Api.Hubs;
 using Warehouse.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,11 +23,13 @@ builder.Services.AddScoped<AuthSessionService>();
 builder.Services.AddScoped<AuthEmailService>();
 
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<BookingChatService>();
 builder.Services.AddScoped<BookingLifecycleService>();
 builder.Services.Configure<BookingLifecycleOptions>(builder.Configuration.GetSection("BookingLifecycle"));
 builder.Services.AddHostedService<BookingLifecycleWorker>();
 
 builder.Services.AddSingleton<ImageStorageService>();
+builder.Services.AddSingleton<DocumentStorageService>();
 
 builder.Services.AddHttpClient<PaymentService>();
 
@@ -80,17 +83,29 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var sessions = ctx.HttpContext.RequestServices.GetRequiredService<AuthSessionService>();
                 if (!await sessions.IsSessionActiveAsync(userId, sessionId))
                     ctx.Fail("The session has expired or was revoked.");
+            },
+            OnMessageReceived = ctx =>
+            {
+                var accessToken = ctx.Request.Query["access_token"];
+                var path = ctx.HttpContext.Request.Path;
+
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/booking-chat"))
+                    ctx.Token = accessToken;
+
+                return Task.CompletedTask;
             }
         };
     });
 builder.Services.AddAuthorization();
+builder.Services.AddSignalR();
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Angular", policy =>
         policy.WithOrigins("http://localhost:4200")
               .AllowAnyHeader()
-              .AllowAnyMethod());
+              .AllowAnyMethod()
+              .AllowCredentials());
 });
 
 var app = builder.Build();
@@ -108,5 +123,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<BookingChatHub>("/hubs/booking-chat");
 
 app.Run();

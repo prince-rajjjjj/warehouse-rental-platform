@@ -94,6 +94,16 @@ namespace Warehouse.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ChatFreezeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ChatFrozenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ChatFrozenById")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -102,6 +112,9 @@ namespace Warehouse.Api.Migrations
 
                     b.Property<DateTime?>("HoldExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsChatFrozen")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("RenterId")
                         .HasColumnType("integer");
@@ -123,11 +136,95 @@ namespace Warehouse.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ChatFrozenById");
+
                     b.HasIndex("RenterId");
 
                     b.HasIndex("WarehouseListingId", "StartDate", "EndDate");
 
                     b.ToTable("Bookings");
+                });
+
+            modelBuilder.Entity("Warehouse.Api.Models.BookingMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookingId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("HiddenById")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsAutoFlagged")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsReported")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("ModerationNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReportReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReportedById")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SenderId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HiddenById");
+
+                    b.HasIndex("ReportedById");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("BookingId", "CreatedAt");
+
+                    b.HasIndex("IsReported", "ReviewedAt");
+
+                    b.HasIndex("BookingId", "SenderId", "ReadAt");
+
+                    b.ToTable("BookingMessages");
                 });
 
             modelBuilder.Entity("Warehouse.Api.Models.Payment", b =>
@@ -227,6 +324,13 @@ namespace Warehouse.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("OwnerReply")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("OwnerReplyAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Rating")
                         .HasColumnType("integer");
 
@@ -322,6 +426,56 @@ namespace Warehouse.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Warehouse.Api.Models.WarehouseDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("WarehouseListingId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseListingId", "Status");
+
+                    b.HasIndex("WarehouseListingId", "Type");
+
+                    b.ToTable("WarehouseDocuments");
+                });
+
             modelBuilder.Entity("Warehouse.Api.Models.WarehouseImage", b =>
                 {
                     b.Property<int>("Id")
@@ -329,6 +483,12 @@ namespace Warehouse.Api.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsCover")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -343,6 +503,8 @@ namespace Warehouse.Api.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("WarehouseListingId", "DisplayOrder");
 
                     b.HasIndex("WarehouseListingId", "Status");
 
@@ -375,6 +537,12 @@ namespace Warehouse.Api.Migrations
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("FeaturedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("boolean");
 
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
@@ -413,6 +581,8 @@ namespace Warehouse.Api.Migrations
 
                     b.HasIndex("City", "Status");
 
+                    b.HasIndex("Status", "IsFeatured", "FeaturedUntil");
+
                     b.ToTable("WarehouseListings");
                 });
 
@@ -440,6 +610,11 @@ namespace Warehouse.Api.Migrations
 
             modelBuilder.Entity("Warehouse.Api.Models.Booking", b =>
                 {
+                    b.HasOne("Warehouse.Api.Models.User", "ChatFrozenBy")
+                        .WithMany()
+                        .HasForeignKey("ChatFrozenById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Warehouse.Api.Models.User", "Renter")
                         .WithMany("Bookings")
                         .HasForeignKey("RenterId")
@@ -452,9 +627,51 @@ namespace Warehouse.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("ChatFrozenBy");
+
                     b.Navigation("Renter");
 
                     b.Navigation("WarehouseListing");
+                });
+
+            modelBuilder.Entity("Warehouse.Api.Models.BookingMessage", b =>
+                {
+                    b.HasOne("Warehouse.Api.Models.Booking", "Booking")
+                        .WithMany("Messages")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Warehouse.Api.Models.User", "HiddenBy")
+                        .WithMany()
+                        .HasForeignKey("HiddenById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Warehouse.Api.Models.User", "ReportedBy")
+                        .WithMany()
+                        .HasForeignKey("ReportedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Warehouse.Api.Models.User", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Warehouse.Api.Models.User", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("HiddenBy");
+
+                    b.Navigation("ReportedBy");
+
+                    b.Navigation("ReviewedBy");
+
+                    b.Navigation("Sender");
                 });
 
             modelBuilder.Entity("Warehouse.Api.Models.Payment", b =>
@@ -525,6 +742,17 @@ namespace Warehouse.Api.Migrations
                     b.Navigation("WarehouseListing");
                 });
 
+            modelBuilder.Entity("Warehouse.Api.Models.WarehouseDocument", b =>
+                {
+                    b.HasOne("Warehouse.Api.Models.WarehouseListing", "WarehouseListing")
+                        .WithMany("Documents")
+                        .HasForeignKey("WarehouseListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("WarehouseListing");
+                });
+
             modelBuilder.Entity("Warehouse.Api.Models.WarehouseImage", b =>
                 {
                     b.HasOne("Warehouse.Api.Models.WarehouseListing", "WarehouseListing")
@@ -549,6 +777,8 @@ namespace Warehouse.Api.Migrations
 
             modelBuilder.Entity("Warehouse.Api.Models.Booking", b =>
                 {
+                    b.Navigation("Messages");
+
                     b.Navigation("Payments");
 
                     b.Navigation("Review");
@@ -572,6 +802,8 @@ namespace Warehouse.Api.Migrations
                     b.Navigation("BlockedDates");
 
                     b.Navigation("Bookings");
+
+                    b.Navigation("Documents");
 
                     b.Navigation("Images");
 

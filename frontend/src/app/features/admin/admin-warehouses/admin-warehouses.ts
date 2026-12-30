@@ -1,9 +1,9 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { Observable } from 'rxjs';
+import { forkJoin, Observable } from 'rxjs';
 import { AdminService } from '@features/admin/admin.service';
 import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
 import { AdminWarehouse } from '@shared/models';
@@ -11,14 +11,16 @@ import { extractError } from '@core/http/http-error';
 
 @Component({
   selector: 'app-admin-warehouses',
-  imports: [CurrencyPipe, ImageUrlPipe, RouterLink, MatCardModule, MatButtonModule],
+  imports: [CurrencyPipe, DatePipe, ImageUrlPipe, RouterLink, MatCardModule, MatButtonModule],
   template: `
     <div class="page">
       <header class="header">
         <div>
           <p class="eyebrow">Admin control</p>
           <h1>Review queue</h1>
-          <p class="subtitle">Approve new listings, changed warehouse details, and uploaded photos.</p>
+          <p class="subtitle">
+            Approve new listings, changed warehouse details, photos, and compliance documents.
+          </p>
         </div>
         <div class="header-actions">
           <a mat-stroked-button routerLink="/admin/users">Dashboard</a>
@@ -59,13 +61,19 @@ import { extractError } from '@core/http/http-error';
           <mat-card>
             <mat-card-content>
               <strong>{{ photoOnlyCount() }}</strong>
-              <span>Photo-only reviews</span>
+              <span>Media/doc reviews</span>
             </mat-card-content>
           </mat-card>
           <mat-card>
             <mat-card-content>
               <strong>{{ pendingPhotoCount() }}</strong>
               <span>Pending photos</span>
+            </mat-card-content>
+          </mat-card>
+          <mat-card>
+            <mat-card-content>
+              <strong>{{ pendingDocumentCount() }}</strong>
+              <span>Pending documents</span>
             </mat-card-content>
           </mat-card>
         </section>
@@ -80,7 +88,7 @@ import { extractError } from '@core/http/http-error';
                     <p class="muted">{{ w.address }}, {{ w.city }}</p>
                   </div>
                   <span class="tag" [class.listing]="w.listingNeedsReview">
-                    {{ w.listingNeedsReview ? 'New or changed listing' : 'New photos only' }}
+                    {{ w.listingNeedsReview ? 'New or changed listing' : reviewLabel(w) }}
                   </span>
                 </div>
 
@@ -136,6 +144,37 @@ import { extractError } from '@core/http/http-error';
                     }
                   </div>
                 }
+
+                <h3>Documents to review</h3>
+                @if (w.pendingDocuments.length === 0) {
+                  <p class="muted">No new documents.</p>
+                } @else {
+                  <div class="documents">
+                    @for (doc of w.pendingDocuments; track doc.id) {
+                      <div class="document-card">
+                        <div>
+                          <strong>{{ doc.title }}</strong>
+                          <span>{{ doc.typeLabel }}</span>
+                          <span>File: {{ doc.originalFileName }}</span>
+                          @if (doc.expiresOn) {
+                            <span>Expires: {{ doc.expiresOn }}</span>
+                          }
+                        </div>
+                        <div class="document-actions">
+                          <a mat-button [href]="doc.url | imageUrl" target="_blank" rel="noopener">
+                            Open
+                          </a>
+                          <button mat-button [disabled]="busy()" (click)="approveDocument(doc.id)">
+                            Approve
+                          </button>
+                          <button mat-button [disabled]="busy()" (click)="rejectDocument(doc.id)">
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
               </mat-card-content>
               <mat-card-actions>
                 <button mat-flat-button [disabled]="busy()" (click)="decide(w, true)">
@@ -148,6 +187,52 @@ import { extractError } from '@core/http/http-error';
             </mat-card>
           }
         </div>
+      }
+
+      @if (!loading()) {
+        <section class="featured-admin" aria-label="Featured warehouse controls">
+          <div class="section-head">
+            <div>
+              <h2>Featured listings</h2>
+              <p class="muted">Promoted approved warehouses appear first in renter search.</p>
+            </div>
+          </div>
+
+          @if (approvedItems().length === 0) {
+            <mat-card class="empty">
+              <mat-card-content>
+                <h3>No approved warehouses yet</h3>
+                <p class="muted">Approve a listing before it can be featured.</p>
+              </mat-card-content>
+            </mat-card>
+          } @else {
+            <div class="featured-list">
+              @for (w of approvedItems(); track w.id) {
+                <mat-card class="featured-row">
+                  <mat-card-content>
+                    <div>
+                      <h3>{{ w.title }}</h3>
+                      <p class="muted">{{ w.city }} · {{ w.sizeSqFt }} sq ft · {{ w.ownerName }}</p>
+                    </div>
+                    <div class="featured-status">
+                      @if (w.isFeatured) {
+                        <span class="tag featured">Featured until {{ w.featuredUntil | date: 'dd MMM yyyy' }}</span>
+                        <button mat-button type="button" [disabled]="busy()" (click)="unfeature(w)">
+                          Remove
+                        </button>
+                      } @else {
+                        <span class="muted">Not featured</span>
+                        <button mat-flat-button type="button" [disabled]="busy()" (click)="feature(w)">
+                          Feature 30 days
+                        </button>
+                      }
+                    </div>
+                  </mat-card-content>
+                </mat-card>
+              }
+            </div>
+          }
+        </section>
       }
     </div>
   `,
@@ -200,7 +285,7 @@ import { extractError } from '@core/http/http-error';
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 14px;
       margin-bottom: 20px;
     }
@@ -221,6 +306,39 @@ import { extractError } from '@core/http/http-error';
       display: flex;
       flex-direction: column;
       gap: 16px;
+    }
+    .featured-admin {
+      margin-top: 32px;
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .section-head p {
+      margin: 6px 0 0;
+    }
+    .featured-list {
+      display: grid;
+      gap: 10px;
+    }
+    .featured-row mat-card-content {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: center;
+    }
+    .featured-status {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .tag.featured {
+      background: var(--gh-accent-soft);
+      color: var(--gh-accent);
+      border: 1px solid color-mix(in srgb, var(--gh-accent) 35%, transparent);
     }
     .card {
       padding: 8px;
@@ -292,6 +410,33 @@ import { extractError } from '@core/http/http-error';
       border-radius: 8px;
       display: block;
     }
+    .documents {
+      display: grid;
+      gap: 10px;
+    }
+    .document-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      border: 1px solid var(--gh-border-soft);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .document-card div:first-child {
+      display: grid;
+      gap: 3px;
+    }
+    .document-card span {
+      color: var(--gh-text-muted);
+      font-size: 13px;
+    }
+    .document-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
     .empty {
       max-width: 560px;
     }
@@ -309,6 +454,18 @@ import { extractError } from '@core/http/http-error';
       .stats,
       .facts {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .document-card {
+        grid-template-columns: 1fr;
+      }
+      .featured-row mat-card-content {
+        grid-template-columns: 1fr;
+      }
+      .featured-status {
+        justify-content: flex-start;
+      }
+      .document-actions {
+        justify-content: flex-start;
       }
     }
     @media (max-width: 560px) {
@@ -331,6 +488,7 @@ export class AdminWarehouses {
   private service = inject(AdminService);
 
   items = signal<AdminWarehouse[]>([]);
+  approvedItems = signal<AdminWarehouse[]>([]);
   loading = signal(true);
   error = signal<string | null>(null);
   busy = signal(false);
@@ -338,6 +496,9 @@ export class AdminWarehouses {
   photoOnlyCount = computed(() => this.items().filter((w) => !w.listingNeedsReview).length);
   pendingPhotoCount = computed(() =>
     this.items().reduce((sum, w) => sum + w.pendingImages.length, 0),
+  );
+  pendingDocumentCount = computed(() =>
+    this.items().reduce((sum, w) => sum + w.pendingDocuments.length, 0),
   );
 
   constructor() {
@@ -352,6 +513,29 @@ export class AdminWarehouses {
   rejectPhoto(imageId: number): void {
     if (!confirm('Reject this photo?')) return;
     this.run(this.service.rejectImage(imageId));
+  }
+
+  approveDocument(documentId: number): void {
+    this.run(this.service.approveDocument(documentId));
+  }
+
+  rejectDocument(documentId: number): void {
+    if (!confirm('Reject this document?')) return;
+    this.run(this.service.rejectDocument(documentId));
+  }
+
+  feature(w: AdminWarehouse): void {
+    this.run(this.service.featureWarehouse(w.id, 30));
+  }
+
+  unfeature(w: AdminWarehouse): void {
+    this.run(this.service.unfeatureWarehouse(w.id));
+  }
+
+  reviewLabel(w: AdminWarehouse): string {
+    if (w.pendingImages.length > 0 && w.pendingDocuments.length > 0) return 'New photos and documents';
+    if (w.pendingDocuments.length > 0) return 'New documents only';
+    return 'New photos only';
   }
 
   // Runs a decision, then reloads the list so the screen shows what the server says.
@@ -373,9 +557,13 @@ export class AdminWarehouses {
 
   load(): void {
     this.loading.set(true);
-    this.service.getPending().subscribe({
-      next: (list) => {
-        this.items.set(list);
+    forkJoin({
+      pending: this.service.getPending(),
+      approved: this.service.getApprovedWarehouses(),
+    }).subscribe({
+      next: ({ pending, approved }) => {
+        this.items.set(pending);
+        this.approvedItems.set(approved);
         this.loading.set(false);
       },
       error: (e) => {

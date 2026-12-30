@@ -25,6 +25,10 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
           </button>
         }
 
+        @if (warehouse().isFeatured) {
+          <span class="featured-badge">Featured</span>
+        }
+
         @if (warehouse().imageUrls.length > 0) {
           <img
             [src]="warehouse().imageUrls[0] | imageUrl"
@@ -131,6 +135,20 @@ import { StarRating } from '@shared/components/star-rating/star-rating';
     .save:disabled {
       opacity: 0.7;
       cursor: wait;
+    }
+    .featured-badge {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      z-index: 3;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(141, 238, 133, 0.92);
+      color: #101412;
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
 
     .body {

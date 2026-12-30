@@ -62,6 +62,103 @@ import { AdminStats, AdminUser, UserRole } from '@shared/models';
         }
       </div>
 
+      @if (stats(); as s) {
+        <section class="charts" aria-label="Admin dashboard charts">
+          <mat-card class="chart-card">
+            <mat-card-content>
+              <div class="chart-head">
+                <div>
+                  <h2>User mix</h2>
+                  <p class="muted">Owners, renters, and admins</p>
+                </div>
+              </div>
+              <div class="donut-row">
+                <div class="donut" [style.background]="userMixGradient()">
+                  <span>{{ s.totalUsers }}</span>
+                  <small>users</small>
+                </div>
+                <div class="legend-list">
+                  @for (item of userMix(); track item.label) {
+                    <span>
+                      <i [style.background]="item.color"></i>
+                      {{ item.label }}
+                      <strong>{{ item.value }}</strong>
+                    </span>
+                  }
+                </div>
+              </div>
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card class="chart-card">
+            <mat-card-content>
+              <div class="chart-head">
+                <div>
+                  <h2>Listing status</h2>
+                  <p class="muted">Approval pipeline</p>
+                </div>
+                <strong>{{ listingTotal() }}</strong>
+              </div>
+              <div class="bar-list">
+                @for (item of listingBars(); track item.label) {
+                  <div class="bar-row">
+                    <div class="bar-label">
+                      <span>{{ item.label }}</span>
+                      <strong>{{ item.value }}</strong>
+                    </div>
+                    <div class="bar-track">
+                      <span [style.width.%]="item.percent" [style.background]="item.color"></span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card class="chart-card">
+            <mat-card-content>
+              <div class="chart-head">
+                <div>
+                  <h2>Bookings</h2>
+                  <p class="muted">Confirmed vs total requests</p>
+                </div>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-ring" [style.background]="bookingGradient()">
+                  <span>{{ bookingRate() }}%</span>
+                  <small>confirmed</small>
+                </div>
+                <div class="booking-facts">
+                  <span>Total <strong>{{ s.totalBookings }}</strong></span>
+                  <span>Confirmed <strong>{{ s.confirmedBookings }}</strong></span>
+                  <span>Other <strong>{{ otherBookings() }}</strong></span>
+                </div>
+              </div>
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card class="chart-card revenue-card">
+            <mat-card-content>
+              <div class="chart-head">
+                <div>
+                  <h2>Revenue signal</h2>
+                  <p class="muted">Confirmed booking amount</p>
+                </div>
+              </div>
+              <p class="revenue">
+                {{ s.confirmedAmount | currency: 'INR' : 'symbol' : '1.0-0' }}
+              </p>
+              <div class="revenue-meter">
+                <span [style.width.%]="revenueMeter()"></span>
+              </div>
+              <p class="muted">
+                {{ s.confirmedBookings }} confirmed booking{{ s.confirmedBookings === 1 ? '' : 's' }}
+              </p>
+            </mat-card-content>
+          </mat-card>
+        </section>
+      }
+
       <section class="panel">
         <div class="section-head">
           <div>
@@ -212,6 +309,152 @@ import { AdminStats, AdminUser, UserRole } from '@shared/models';
       color: var(--gh-text-muted);
       font-size: 13px;
     }
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .chart-card mat-card-content {
+      display: grid;
+      gap: 16px;
+      min-height: 230px;
+    }
+    .chart-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .chart-head h2,
+    .chart-head p {
+      margin: 0;
+    }
+    .chart-head h2 {
+      font-size: 18px;
+    }
+    .chart-head strong {
+      color: var(--gh-accent);
+      font-size: 24px;
+      line-height: 1;
+    }
+    .donut-row,
+    .progress-wrap {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 16px;
+      align-items: center;
+    }
+    .donut,
+    .progress-ring {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 120px;
+      height: 120px;
+      border-radius: 999px;
+    }
+    .donut::after,
+    .progress-ring::after {
+      content: '';
+      position: absolute;
+      inset: 16px;
+      border-radius: inherit;
+      background: var(--gh-surface);
+      border: 1px solid var(--gh-border-soft);
+    }
+    .donut span,
+    .donut small,
+    .progress-ring span,
+    .progress-ring small {
+      position: relative;
+      z-index: 1;
+      line-height: 1;
+    }
+    .donut span,
+    .progress-ring span {
+      font-size: 24px;
+      font-weight: 900;
+    }
+    .donut small,
+    .progress-ring small {
+      margin-top: 28px;
+      color: var(--gh-text-muted);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .legend-list,
+    .booking-facts {
+      display: grid;
+      gap: 10px;
+    }
+    .legend-list span,
+    .booking-facts span {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--gh-text-muted);
+      font-size: 13px;
+    }
+    .legend-list i {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      flex: 0 0 auto;
+    }
+    .legend-list strong,
+    .booking-facts strong {
+      color: var(--gh-text);
+    }
+    .bar-list {
+      display: grid;
+      gap: 14px;
+      align-content: center;
+    }
+    .bar-row {
+      display: grid;
+      gap: 7px;
+    }
+    .bar-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--gh-text-muted);
+      font-size: 13px;
+    }
+    .bar-label strong {
+      color: var(--gh-text);
+    }
+    .bar-track,
+    .revenue-meter {
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--gh-border-soft);
+    }
+    .bar-track span,
+    .revenue-meter span {
+      display: block;
+      height: 100%;
+      min-width: 4px;
+      border-radius: inherit;
+    }
+    .revenue-card mat-card-content {
+      align-content: start;
+    }
+    .revenue {
+      margin: 0;
+      color: var(--gh-accent);
+      font-size: clamp(1.8rem, 3vw, 2.6rem);
+      font-weight: 900;
+      line-height: 1;
+    }
+    .revenue-meter span {
+      background: linear-gradient(90deg, var(--gh-accent), #f4d27b);
+    }
     .panel {
       border: 1px solid var(--gh-border);
       border-radius: 8px;
@@ -292,9 +535,17 @@ import { AdminStats, AdminUser, UserRole } from '@shared/models';
       .stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      .charts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     @media (max-width: 560px) {
-      .stats {
+      .stats,
+      .charts {
+        grid-template-columns: 1fr;
+      }
+      .donut-row,
+      .progress-wrap {
         grid-template-columns: 1fr;
       }
       .search {
@@ -329,6 +580,60 @@ export class AdminUsers {
       { label: 'Bookings', value: s.totalBookings },
       { label: 'Confirmed bookings', value: s.confirmedBookings },
     ];
+  });
+  userMix = computed(() => {
+    const s = this.stats();
+    if (!s) return [];
+    const admins = Math.max(0, s.totalUsers - s.owners - s.renters);
+    return [
+      { label: 'Owners', value: s.owners, color: '#8dee85' },
+      { label: 'Renters', value: s.renters, color: '#78a6ff' },
+      { label: 'Admins', value: admins, color: '#f4d27b' },
+    ];
+  });
+  userMixGradient = computed(() => {
+    const total = this.stats()?.totalUsers ?? 0;
+    if (total === 0) return 'conic-gradient(var(--gh-border-soft) 0 100%)';
+
+    let cursor = 0;
+    const stops = this.userMix().map((item) => {
+      const start = cursor;
+      cursor += (item.value / total) * 100;
+      return `${item.color} ${start}% ${cursor}%`;
+    });
+    return `conic-gradient(${stops.join(', ')})`;
+  });
+  listingTotal = computed(() => {
+    const s = this.stats();
+    return s ? s.pendingListings + s.approvedListings + s.rejectedListings : 0;
+  });
+  listingBars = computed(() => {
+    const s = this.stats();
+    if (!s) return [];
+    const total = Math.max(1, this.listingTotal());
+    return [
+      { label: 'Approved', value: s.approvedListings, color: '#8dee85' },
+      { label: 'Waiting', value: s.pendingListings, color: '#f4d27b' },
+      { label: 'Rejected', value: s.rejectedListings, color: '#ff7575' },
+    ].map((item) => ({ ...item, percent: Math.round((item.value / total) * 100) }));
+  });
+  bookingRate = computed(() => {
+    const s = this.stats();
+    if (!s || s.totalBookings === 0) return 0;
+    return Math.round((s.confirmedBookings / s.totalBookings) * 100);
+  });
+  bookingGradient = computed(() => {
+    const rate = this.bookingRate();
+    return `conic-gradient(var(--gh-accent) 0 ${rate}%, rgba(255, 255, 255, 0.07) ${rate}% 100%)`;
+  });
+  otherBookings = computed(() => {
+    const s = this.stats();
+    return s ? Math.max(0, s.totalBookings - s.confirmedBookings) : 0;
+  });
+  revenueMeter = computed(() => {
+    const amount = this.stats()?.confirmedAmount ?? 0;
+    if (amount <= 0) return 0;
+    return Math.max(12, Math.min(100, Math.round((amount / 500000) * 100)));
   });
   activeUsers = computed(() => this.users().filter((u) => !u.isBlocked).length);
   blockedUsers = computed(() => this.users().filter((u) => u.isBlocked).length);

@@ -25,6 +25,7 @@ public class OwnerWarehousesController : ControllerBase
         var items = await _db.WarehouseListings
             .AsNoTracking()
             .Include(w => w.Images)
+            .Include(w => w.Documents)
             .Where(w => w.OwnerId == CurrentUserId)
             .OrderByDescending(w => w.CreatedAt)
             .ToListAsync();
@@ -38,6 +39,7 @@ public class OwnerWarehousesController : ControllerBase
         var w = await _db.WarehouseListings
             .AsNoTracking()
             .Include(x => x.Images)
+            .Include(x => x.Documents)
             .FirstOrDefaultAsync(x => x.Id == id && x.OwnerId == CurrentUserId);
 
         return w is null ? NotFound() : Ok(ToDto(w));
@@ -64,6 +66,7 @@ public class OwnerWarehousesController : ControllerBase
     {
         var w = await _db.WarehouseListings
             .Include(x => x.Images)
+            .Include(x => x.Documents)
             .FirstOrDefaultAsync(x => x.Id == id && x.OwnerId == CurrentUserId);
 
         if (w is null) return NotFound();
@@ -84,6 +87,9 @@ public class OwnerWarehousesController : ControllerBase
         // Saving is what sends the new (draft) photos to the admin.
         foreach (var img in w.Images.Where(i => i.Status == ImageStatus.Draft))
             img.Status = ImageStatus.Pending;
+
+        foreach (var doc in w.Documents.Where(d => d.Status == WarehouseDocumentStatus.Draft))
+            doc.Status = WarehouseDocumentStatus.Pending;
 
         await _db.SaveChangesAsync();
         return Ok(ToDto(w));
@@ -133,8 +139,54 @@ public class OwnerWarehousesController : ControllerBase
         Type = w.Type,
         Amenities = w.Amenities,
         Status = w.Status,
+        IsFeatured = IsActivelyFeatured(w),
+        FeaturedUntil = w.FeaturedUntil,
         CreatedAt = w.CreatedAt,
-        ImageUrls = w.Images.Select(i => i.Url).ToList(),
-        Images = w.Images.Select(i => new ImageDto { Id = i.Id, Url = i.Url, Status = i.Status.ToString() }).ToList()
+        ImageUrls = OrderedImages(w.Images).Select(i => i.Url).ToList(),
+        Images = OrderedImages(w.Images).Select(i => new ImageDto
+        {
+            Id = i.Id,
+            Url = i.Url,
+            Status = i.Status.ToString(),
+            DisplayOrder = i.DisplayOrder,
+            IsCover = i.IsCover
+        }).ToList(),
+        Documents = w.Documents
+            .OrderBy(d => d.Type)
+            .ThenByDescending(d => d.UploadedAt)
+            .Select(ToDocumentDto)
+            .ToList()
+    };
+
+    private static IEnumerable<WarehouseImage> OrderedImages(IEnumerable<WarehouseImage> images) =>
+        images
+            .OrderByDescending(i => i.IsCover)
+            .ThenBy(i => i.DisplayOrder)
+            .ThenBy(i => i.Id);
+
+    private static bool IsActivelyFeatured(WarehouseListing w) =>
+        w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > DateTime.UtcNow);
+
+    private static WarehouseDocumentDto ToDocumentDto(WarehouseDocument d) => new()
+    {
+        Id = d.Id,
+        Type = d.Type,
+        TypeLabel = DocumentLabel(d.Type),
+        Title = d.Title,
+        OriginalFileName = d.OriginalFileName,
+        Url = d.Url,
+        Status = d.Status.ToString(),
+        ExpiresOn = d.ExpiresOn,
+        UploadedAt = d.UploadedAt,
+        IsExpired = d.ExpiresOn != null && d.ExpiresOn < DateOnly.FromDateTime(DateTime.UtcNow)
+    };
+
+    private static string DocumentLabel(WarehouseDocumentType type) => type switch
+    {
+        WarehouseDocumentType.OwnershipProof => "Ownership proof",
+        WarehouseDocumentType.FireSafetyCertificate => "Fire safety certificate",
+        WarehouseDocumentType.Insurance => "Insurance",
+        WarehouseDocumentType.BusinessRegistration => "Business registration",
+        _ => "Other compliance"
     };
 }

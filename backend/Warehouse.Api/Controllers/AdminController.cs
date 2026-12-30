@@ -1,9 +1,11 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Warehouse.Api.Data;
 using Warehouse.Api.Dtos;
+using Warehouse.Api.Hubs;
 using Warehouse.Api.Models;
 
 namespace Warehouse.Api.Controllers;
@@ -14,16 +16,23 @@ namespace Warehouse.Api.Controllers;
 public class AdminController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly IHubContext<BookingChatHub> _chatHub;
 
-    public AdminController(AppDbContext db) => _db = db;
+    public AdminController(AppDbContext db, IHubContext<BookingChatHub> chatHub)
+    {
+        _db = db;
+        _chatHub = chatHub;
+    }
 
     [HttpGet("warehouses/pending")]
     public async Task<ActionResult<List<AdminWarehouseDto>>> GetPending()
     {
+        var now = DateTime.UtcNow;
         var items = await _db.WarehouseListings
             .AsNoTracking()
             .Where(w => w.Status == ListingStatus.Pending
-                        || w.Images.Any(i => i.Status == ImageStatus.Pending))
+                        || w.Images.Any(i => i.Status == ImageStatus.Pending)
+                        || w.Documents.Any(d => d.Status == WarehouseDocumentStatus.Pending))
             .OrderBy(w => w.CreatedAt)
             .Select(w => new AdminWarehouseDto
             {
@@ -39,13 +48,45 @@ public class AdminController : ControllerBase
                 Type = w.Type,
                 Amenities = w.Amenities,
                 Status = w.Status,
+                IsFeatured = w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now),
+                FeaturedUntil = w.FeaturedUntil,
                 CreatedAt = w.CreatedAt,
                 ImageUrls = w.Images
                     .Where(i => i.Status == ImageStatus.Approved)
+                    .OrderByDescending(i => i.IsCover)
+                    .ThenBy(i => i.DisplayOrder)
+                    .ThenBy(i => i.Id)
                     .Select(i => i.Url).ToList(),
                 PendingImages = w.Images
                     .Where(i => i.Status == ImageStatus.Pending)
-                    .Select(i => new ImageDto { Id = i.Id, Url = i.Url, Status = "Pending" }).ToList(),
+                    .OrderByDescending(i => i.IsCover)
+                    .ThenBy(i => i.DisplayOrder)
+                    .ThenBy(i => i.Id)
+                    .Select(i => new ImageDto
+                    {
+                        Id = i.Id,
+                        Url = i.Url,
+                        Status = "Pending",
+                        DisplayOrder = i.DisplayOrder,
+                        IsCover = i.IsCover
+                    }).ToList(),
+                PendingDocuments = w.Documents
+                    .Where(d => d.Status == WarehouseDocumentStatus.Pending)
+                    .OrderBy(d => d.Type)
+                    .ThenByDescending(d => d.UploadedAt)
+                    .Select(d => new WarehouseDocumentDto
+                    {
+                        Id = d.Id,
+                        Type = d.Type,
+                        TypeLabel = DocumentLabel(d.Type),
+                        Title = d.Title,
+                        OriginalFileName = d.OriginalFileName,
+                        Url = d.Url,
+                        Status = d.Status.ToString(),
+                        ExpiresOn = d.ExpiresOn,
+                        UploadedAt = d.UploadedAt,
+                        IsExpired = d.ExpiresOn != null && d.ExpiresOn < DateOnly.FromDateTime(DateTime.UtcNow)
+                    }).ToList(),
                 ListingNeedsReview = w.Status == ListingStatus.Pending,
                 OwnerName = w.Owner.Name,
                 OwnerEmail = w.Owner.Email
@@ -53,6 +94,107 @@ public class AdminController : ControllerBase
             .ToListAsync();
 
         return Ok(items);
+    }
+
+    [HttpGet("warehouses/approved")]
+    public async Task<ActionResult<List<AdminWarehouseDto>>> GetApprovedWarehouses()
+    {
+        var now = DateTime.UtcNow;
+        var items = await _db.WarehouseListings
+            .AsNoTracking()
+            .Where(w => w.Status == ListingStatus.Approved)
+            .OrderByDescending(w => w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now))
+            .ThenByDescending(w => w.CreatedAt)
+            .Take(100)
+            .Select(w => new AdminWarehouseDto
+            {
+                Id = w.Id,
+                Title = w.Title,
+                Description = w.Description,
+                City = w.City,
+                Address = w.Address,
+                Latitude = w.Latitude,
+                Longitude = w.Longitude,
+                SizeSqFt = w.SizeSqFt,
+                PricePerMonth = w.PricePerMonth,
+                Type = w.Type,
+                Amenities = w.Amenities,
+                Status = w.Status,
+                IsFeatured = w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now),
+                FeaturedUntil = w.FeaturedUntil,
+                CreatedAt = w.CreatedAt,
+                ImageUrls = w.Images
+                    .Where(i => i.Status == ImageStatus.Approved)
+                    .OrderByDescending(i => i.IsCover)
+                    .ThenBy(i => i.DisplayOrder)
+                    .ThenBy(i => i.Id)
+                    .Select(i => i.Url)
+                    .ToList(),
+                Images = w.Images
+                    .OrderByDescending(i => i.IsCover)
+                    .ThenBy(i => i.DisplayOrder)
+                    .ThenBy(i => i.Id)
+                    .Select(i => new ImageDto
+                    {
+                        Id = i.Id,
+                        Url = i.Url,
+                        Status = i.Status.ToString(),
+                        DisplayOrder = i.DisplayOrder,
+                        IsCover = i.IsCover
+                    })
+                    .ToList(),
+                Documents = w.Documents
+                    .OrderBy(d => d.Type)
+                    .ThenByDescending(d => d.UploadedAt)
+                    .Select(d => new WarehouseDocumentDto
+                    {
+                        Id = d.Id,
+                        Type = d.Type,
+                        TypeLabel = DocumentLabel(d.Type),
+                        Title = d.Title,
+                        OriginalFileName = d.OriginalFileName,
+                        Url = d.Url,
+                        Status = d.Status.ToString(),
+                        ExpiresOn = d.ExpiresOn,
+                        UploadedAt = d.UploadedAt,
+                        IsExpired = d.ExpiresOn != null && d.ExpiresOn < DateOnly.FromDateTime(DateTime.UtcNow)
+                    })
+                    .ToList(),
+                OwnerName = w.Owner.Name,
+                OwnerEmail = w.Owner.Email
+            })
+            .ToListAsync();
+
+        return Ok(items);
+    }
+
+    [HttpPost("warehouses/{id:int}/feature")]
+    public async Task<IActionResult> FeatureWarehouse(int id, FeatureWarehouseRequest req)
+    {
+        var w = await _db.WarehouseListings.FirstOrDefaultAsync(x => x.Id == id);
+        if (w is null) return NotFound();
+
+        if (w.Status != ListingStatus.Approved)
+            return Conflict(new { message = "Only approved warehouses can be featured." });
+
+        w.IsFeatured = true;
+        w.FeaturedUntil = DateTime.UtcNow.AddDays(req.Days);
+        await _db.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    [HttpPost("warehouses/{id:int}/unfeature")]
+    public async Task<IActionResult> UnfeatureWarehouse(int id)
+    {
+        var w = await _db.WarehouseListings.FirstOrDefaultAsync(x => x.Id == id);
+        if (w is null) return NotFound();
+
+        w.IsFeatured = false;
+        w.FeaturedUntil = null;
+        await _db.SaveChangesAsync();
+
+        return NoContent();
     }
 
     [HttpPost("warehouses/{id:int}/approve")]
@@ -75,6 +217,34 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("documents/{documentId:int}/approve")]
+    public async Task<IActionResult> ApproveDocument(int documentId)
+    {
+        var document = await _db.WarehouseDocuments.FirstOrDefaultAsync(d => d.Id == documentId);
+        if (document is null) return NotFound();
+
+        if (document.Status != WarehouseDocumentStatus.Pending)
+            return Conflict(new { message = "This document is not waiting for review." });
+
+        document.Status = WarehouseDocumentStatus.Approved;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpPost("documents/{documentId:int}/reject")]
+    public async Task<IActionResult> RejectDocument(int documentId)
+    {
+        var document = await _db.WarehouseDocuments.FirstOrDefaultAsync(d => d.Id == documentId);
+        if (document is null) return NotFound();
+
+        if (document.Status != WarehouseDocumentStatus.Pending)
+            return Conflict(new { message = "This document is not waiting for review." });
+
+        document.Status = WarehouseDocumentStatus.Rejected;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
     [HttpGet("users")]
     public async Task<ActionResult<List<AdminUserDto>>> GetUsers()
     {
@@ -93,6 +263,164 @@ public class AdminController : ControllerBase
             .ToListAsync();
 
         return Ok(users);
+    }
+
+    [HttpGet("chat/reports")]
+    public async Task<ActionResult<List<AdminChatReportDto>>> GetChatReports([FromQuery] bool includeReviewed = false)
+    {
+        var reports = await _db.BookingMessages
+            .AsNoTracking()
+            .Where(m => m.IsReported && (includeReviewed || m.ReviewedAt == null))
+            .OrderByDescending(m => m.ReportedAt ?? m.CreatedAt)
+            .Select(m => new AdminChatReportDto
+            {
+                MessageId = m.Id,
+                BookingId = m.BookingId,
+                WarehouseTitle = m.Booking.WarehouseListing.Title,
+                WarehouseCity = m.Booking.WarehouseListing.City,
+                SenderId = m.SenderId,
+                SenderName = m.Sender.Name,
+                SenderRole = m.Sender.Role.ToString(),
+                ReportedById = m.ReportedById,
+                ReportedByName = m.ReportedBy == null ? null : m.ReportedBy.Name,
+                ReportReason = m.ReportReason,
+                ReportedAt = m.ReportedAt,
+                Message = m.Message,
+                CreatedAt = m.CreatedAt,
+                IsHidden = m.IsHidden,
+                HiddenAt = m.HiddenAt,
+                ReviewedAt = m.ReviewedAt,
+                ModerationNote = m.ModerationNote,
+                IsAutoFlagged = m.IsAutoFlagged,
+                ChatFrozen = m.Booking.IsChatFrozen,
+                ChatFreezeReason = m.Booking.ChatFreezeReason
+            })
+            .ToListAsync();
+
+        return Ok(reports);
+    }
+
+    [HttpPost("chat/messages/{messageId:int}/moderate")]
+    public async Task<ActionResult<AdminChatReportDto>> ModerateChatMessage(
+        int messageId,
+        ModerateBookingMessageRequest req)
+    {
+        var adminId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var message = await _db.BookingMessages
+            .Include(m => m.Booking)
+                .ThenInclude(b => b.WarehouseListing)
+            .Include(m => m.Sender)
+            .Include(m => m.ReportedBy)
+            .FirstOrDefaultAsync(m => m.Id == messageId);
+
+        if (message is null) return NotFound();
+        if (!message.IsReported)
+            return BadRequest(new { message = "Only reported messages can be moderated." });
+
+        var now = DateTime.UtcNow;
+        message.ReviewedAt = now;
+        message.ReviewedById = adminId;
+        message.ModerationNote = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim();
+
+        if (req.Hide)
+        {
+            message.IsHidden = true;
+            message.HiddenAt ??= now;
+            message.HiddenById ??= adminId;
+        }
+
+        await _db.SaveChangesAsync();
+
+        await _chatHub.Clients
+            .Group(BookingChatHub.GroupName(message.BookingId))
+            .SendAsync("ReceiveBookingMessageModerated", new BookingMessageModeratedDto
+            {
+                Id = message.Id,
+                BookingId = message.BookingId,
+                Message = message.IsHidden ? "Message removed by admin" : message.Message,
+                IsHidden = message.IsHidden,
+                IsReported = message.IsReported
+            });
+
+        return Ok(new AdminChatReportDto
+        {
+            MessageId = message.Id,
+            BookingId = message.BookingId,
+            WarehouseTitle = message.Booking.WarehouseListing.Title,
+            WarehouseCity = message.Booking.WarehouseListing.City,
+            SenderId = message.SenderId,
+            SenderName = message.Sender.Name,
+            SenderRole = message.Sender.Role.ToString(),
+            ReportedById = message.ReportedById,
+            ReportedByName = message.ReportedBy?.Name,
+            ReportReason = message.ReportReason,
+            ReportedAt = message.ReportedAt,
+            Message = message.Message,
+            CreatedAt = message.CreatedAt,
+            IsHidden = message.IsHidden,
+            HiddenAt = message.HiddenAt,
+            ReviewedAt = message.ReviewedAt,
+            ModerationNote = message.ModerationNote,
+            IsAutoFlagged = message.IsAutoFlagged,
+            ChatFrozen = message.Booking.IsChatFrozen,
+            ChatFreezeReason = message.Booking.ChatFreezeReason
+        });
+    }
+
+    [HttpPost("chat/bookings/{bookingId:int}/freeze")]
+    public async Task<ActionResult<BookingChatFrozenDto>> FreezeChat(
+        int bookingId,
+        FreezeBookingChatRequest req)
+    {
+        var adminId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var booking = await _db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId);
+        if (booking is null) return NotFound();
+
+        booking.IsChatFrozen = true;
+        booking.ChatFrozenAt ??= DateTime.UtcNow;
+        booking.ChatFrozenById ??= adminId;
+        booking.ChatFreezeReason = string.IsNullOrWhiteSpace(req.Reason) ? null : req.Reason.Trim();
+
+        await _db.SaveChangesAsync();
+
+        var dto = new BookingChatFrozenDto
+        {
+            BookingId = booking.Id,
+            IsFrozen = true,
+            Reason = booking.ChatFreezeReason
+        };
+
+        await _chatHub.Clients
+            .Group(BookingChatHub.GroupName(booking.Id))
+            .SendAsync("ReceiveBookingChatFrozen", dto);
+
+        return Ok(dto);
+    }
+
+    [HttpPost("chat/bookings/{bookingId:int}/unfreeze")]
+    public async Task<ActionResult<BookingChatFrozenDto>> UnfreezeChat(int bookingId)
+    {
+        var booking = await _db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId);
+        if (booking is null) return NotFound();
+
+        booking.IsChatFrozen = false;
+        booking.ChatFrozenAt = null;
+        booking.ChatFrozenById = null;
+        booking.ChatFreezeReason = null;
+
+        await _db.SaveChangesAsync();
+
+        var dto = new BookingChatFrozenDto
+        {
+            BookingId = booking.Id,
+            IsFrozen = false
+        };
+
+        await _chatHub.Clients
+            .Group(BookingChatHub.GroupName(booking.Id))
+            .SendAsync("ReceiveBookingChatFrozen", dto);
+
+        return Ok(dto);
     }
 
     [HttpPut("users/{id:int}/block")]
@@ -137,18 +465,23 @@ public class AdminController : ControllerBase
     {
         var w = await _db.WarehouseListings
             .Include(x => x.Images)
+            .Include(x => x.Documents)
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (w is null) return NotFound();
 
         var pendingImages = w.Images.Where(i => i.Status == ImageStatus.Pending).ToList();
+        var pendingDocuments = w.Documents.Where(d => d.Status == WarehouseDocumentStatus.Pending).ToList();
 
-        if (w.Status != ListingStatus.Pending && pendingImages.Count == 0)
+        if (w.Status != ListingStatus.Pending && pendingImages.Count == 0 && pendingDocuments.Count == 0)
             return Conflict(new { message = "There is nothing to review for this warehouse." });
 
         // The decision covers every photo waiting for review.
         foreach (var img in pendingImages)
             img.Status = approve ? ImageStatus.Approved : ImageStatus.Rejected;
+
+        foreach (var doc in pendingDocuments)
+            doc.Status = approve ? WarehouseDocumentStatus.Approved : WarehouseDocumentStatus.Rejected;
 
         // The listing itself changes only if the listing was waiting for review.
         if (w.Status == ListingStatus.Pending)
@@ -157,4 +490,13 @@ public class AdminController : ControllerBase
         await _db.SaveChangesAsync();
         return Ok(new { id = w.Id, status = w.Status.ToString() });
     }
+
+    private static string DocumentLabel(WarehouseDocumentType type) => type switch
+    {
+        WarehouseDocumentType.OwnershipProof => "Ownership proof",
+        WarehouseDocumentType.FireSafetyCertificate => "Fire safety certificate",
+        WarehouseDocumentType.Insurance => "Insurance",
+        WarehouseDocumentType.BusinessRegistration => "Business registration",
+        _ => "Other compliance"
+    };
 }

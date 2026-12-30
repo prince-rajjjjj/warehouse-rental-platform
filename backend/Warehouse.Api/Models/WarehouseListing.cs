@@ -18,9 +18,12 @@ public class WarehouseListing
     public WarehouseType Type { get; set; } = WarehouseType.Dry;
     public string? Amenities { get; set; }   // comma-separated for now
     public ListingStatus Status { get; set; } = ListingStatus.Pending;
+    public bool IsFeatured { get; set; }
+    public DateTime? FeaturedUntil { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public List<WarehouseImage> Images { get; set; } = new();
+    public List<WarehouseDocument> Documents { get; set; } = new();
     public List<BlockedDate> BlockedDates { get; set; } = new();
     public List<Booking> Bookings { get; set; } = new();
     public List<Review> Reviews { get; set; } = new();

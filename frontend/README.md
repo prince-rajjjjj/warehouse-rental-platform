@@ -1,59 +1,62 @@
-# WarehouseWeb
+# GodownHub Frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.30.
+Angular web app for the GodownHub warehouse rental marketplace.
 
-## Development server
+## What It Uses
 
-To start a local development server, run:
+- Angular 21 standalone components
+- Angular signals and computed state
+- Angular Router lazy-loaded feature routes
+- Angular Material buttons, cards, dialogs, forms and selects
+- `@microsoft/signalr` for booking chat
+- Razorpay Checkout loaded in the browser for test payments
+- OpenStreetMap raster tiles for the warehouse map view
+- Vitest for frontend tests
 
-```bash
-ng serve
-```
+## Main Screens
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- Home and featured warehouses
+- Warehouse search with list/map view
+- Warehouse details with gallery, verified document badges, availability calendar, reviews and owner replies
+- Renter bookings, saved warehouses, payment and receipts
+- Booking chat with typing indicators, unread counts, delivered/read state, reporting and admin freeze support
+- Owner dashboard, warehouse form, image reorder/cover selection, document upload, bookings and availability
+- Admin listing review, document review, featured listings, users, stats/charts and chat moderation
 
-## Code scaffolding
+## Local Development
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
+Install dependencies:
 
 ```bash
-ng build
+npm install
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Start the dev server:
 
 ```bash
-ng test
+npm start
 ```
 
-## Running end-to-end tests
+Open `http://localhost:4200`.
 
-For end-to-end (e2e) testing, run:
+The backend API URL is configured in:
+
+```text
+src/environments/environment.ts
+```
+
+By default it points to `https://localhost:7235`.
+
+## Build
 
 ```bash
-ng e2e
+npm run build
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Build output is written to `dist/warehouse-web`.
 
-## Additional Resources
+## Tests
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+```bash
+npm test
+```

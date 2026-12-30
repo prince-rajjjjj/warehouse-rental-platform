@@ -50,6 +50,12 @@ import { extractError } from '@core/http/http-error';
               </mat-card-content>
               @if (b.status === 'PendingPayment') {
                 <mat-card-actions>
+                  <a mat-stroked-button [routerLink]="['/bookings', b.id, 'chat']">
+                    Open chat
+                    @if (b.unreadMessageCount > 0) {
+                      <span class="unread">{{ b.unreadMessageCount }}</span>
+                    }
+                  </a>
                   <button mat-flat-button [disabled]="payingId() !== null" (click)="pay(b)">
                     {{ payingId() === b.id ? 'Processing...' : 'Pay now' }}
                   </button>
@@ -60,8 +66,23 @@ import { extractError } from '@core/http/http-error';
               }
               @if (b.status === 'Confirmed' || b.status === 'Completed') {
                 <mat-card-actions>
+                  <a mat-stroked-button [routerLink]="['/bookings', b.id, 'chat']">
+                    Open chat
+                    @if (b.unreadMessageCount > 0) {
+                      <span class="unread">{{ b.unreadMessageCount }}</span>
+                    }
+                  </a>
                   <a mat-stroked-button [routerLink]="['/bookings', b.id, 'receipt']">
                     View receipt
+                  </a>
+                </mat-card-actions>
+              } @else if (b.status !== 'PendingPayment') {
+                <mat-card-actions>
+                  <a mat-stroked-button [routerLink]="['/bookings', b.id, 'chat']">
+                    Open chat
+                    @if (b.unreadMessageCount > 0) {
+                      <span class="unread">{{ b.unreadMessageCount }}</span>
+                    }
                   </a>
                 </mat-card-actions>
               }
@@ -130,6 +151,20 @@ import { extractError } from '@core/http/http-error';
     .badge.Expired {
       background: var(--gh-neutral-bg);
       color: var(--gh-text-muted);
+    }
+    .unread {
+      display: inline-grid;
+      place-items: center;
+      min-width: 18px;
+      height: 18px;
+      margin-left: 6px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--gh-accent);
+      color: #071007;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
     }
   `,
 })

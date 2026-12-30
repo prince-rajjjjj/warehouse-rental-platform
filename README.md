@@ -2,7 +2,7 @@
 
 **Find it. Book it. Store it.**
 
-GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can list storage space, renters can search and reserve warehouses, and admins review listings and photos before they become public. The app uses server-side booking rules to prevent overlapping reservations and verifies Razorpay payments before confirming a booking.
+GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can list storage space, renters can search and reserve warehouses, and admins review listings, photos, compliance documents, chat reports and promoted listings before they affect the public marketplace. The app uses server-side booking rules to prevent overlapping reservations, verifies Razorpay payments before confirming a booking, and includes real-time booking chat between renters and owners.
 
 > Live demo: coming soon  
 > Payments are currently configured for Razorpay test mode.
@@ -12,28 +12,36 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 ### Renters
 
 - Search approved warehouses by city, warehouse type, size, price, availability date, amenities and optional latitude/longitude radius, with URL query filters, sorting and paging.
-- View warehouse details, approved photos, amenities, owner display name, ratings and reviews.
+- Switch between list view and an OpenStreetMap tile-based map view with warehouse pins.
+- View warehouse details, approved photos, amenities, verified document badges, availability calendar, owner display name, ratings, reviews and owner replies.
 - Save warehouses to a renter wishlist and return to them from the Saved page.
 - Reserve a date range. Dates are held for 15 minutes while payment is pending.
 - Pay through Razorpay checkout from the My bookings page.
 - Cancel unpaid bookings.
 - Write a star rating and optional comment after a confirmed rental has started.
+- Chat with the warehouse owner from the booking page, with unread counts, typing indicators, read/delivered status, date separators and Enter-to-send behavior.
+- Report unsafe chat messages for admin review.
 
 ### Owners
 
 - Create, edit and delete warehouse listings.
-- Upload up to 8 photos per warehouse.
-- Uploads accept JPG, PNG and WebP files up to 5 MB each.
+- Upload up to 8 photos per warehouse, reorder photos, and choose a cover photo.
+- Photo uploads accept JPG, PNG and WebP files up to 5 MB each.
+- Upload warehouse documents such as ownership proof, fire safety certificate, insurance and business registration/compliance files.
 - Block unavailable date ranges for a warehouse.
 - View bookings for owned warehouses.
 - See renter contact details only after payment confirms the booking.
+- Chat with renters for each booking.
+- Reply publicly to renter reviews.
+- See featured/promoted status when admins promote an approved listing.
 
 ### Admins
 
-- Review pending listings and pending photos.
-- Approve or reject listings.
-- Reject individual photos or approve/reject all pending photos for a listing.
-- View platform stats.
+- Review pending listings, pending photos and pending compliance documents.
+- Approve or reject listings, documents and individual photos, or approve/reject all pending photos for a listing.
+- Promote approved warehouses as featured listings and remove promotions.
+- Review reported booking chat messages, hide messages, mark reports reviewed, and freeze/unfreeze unsafe chats.
+- View platform stats and dashboard charts.
 - View users, filter/search users in the frontend, and block or unblock non-admin accounts.
 
 ## Tech Stack
@@ -44,10 +52,13 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 | Database | PostgreSQL with Entity Framework Core and Npgsql |
 | Auth | JWT bearer tokens, rotating refresh tokens, server-side session revocation, demo email verification/reset links, BCrypt password hashing, role-based authorization |
 | Frontend | Angular 21, standalone components, signals, lazy-loaded routes |
-| UI | Angular Material |
+| UI | Angular Material, custom responsive layouts and utility components |
+| Realtime | ASP.NET Core SignalR with `@microsoft/signalr` |
+| Maps | OpenStreetMap raster tiles rendered in the Angular search view |
 | Payments | Razorpay order creation and server-side signature verification |
+| Storage | Local filesystem uploads under API `wwwroot/uploads` for demo images/documents |
 | API docs | OpenAPI with Scalar in development |
-| Tests | xUnit |
+| Tests | xUnit, Vitest |
 
 ## How It Works
 
@@ -59,11 +70,13 @@ erDiagram
     USER ||--o{ BOOKING : rents
     USER ||--o{ SAVED_WAREHOUSE : saves
     WAREHOUSE_LISTING ||--o{ WAREHOUSE_IMAGE : has
+    WAREHOUSE_LISTING ||--o{ WAREHOUSE_DOCUMENT : verifies
     WAREHOUSE_LISTING ||--o{ BLOCKED_DATE : blocks
     WAREHOUSE_LISTING ||--o{ BOOKING : receives
     WAREHOUSE_LISTING ||--o{ REVIEW : has
     WAREHOUSE_LISTING ||--o{ SAVED_WAREHOUSE : saved_as
     BOOKING ||--o{ PAYMENT : paid_by
+    BOOKING ||--o{ BOOKING_MESSAGE : chats_in
     BOOKING ||--o| REVIEW : reviewed_in
 ```
 
@@ -90,6 +103,15 @@ Confirmed      -> Completed   when EndDate is today or earlier
 ```
 
 Created Razorpay payment records are marked `Failed` when their unpaid booking hold expires. Completed bookings still expose renter contact details to owners and can still be reviewed by renters.
+
+### Booking Chat and Moderation
+
+- Paid and pending bookings expose a renter-owner chat thread.
+- Chat uses SignalR for live message delivery, typing indicators, read status and moderation updates.
+- Messages are grouped by day with Today/Yesterday/date separators.
+- Users can report messages from the chat UI.
+- Admins can review reported messages, hide unsafe content, add moderation notes and freeze a booking chat. Frozen chats hide the message composer for renters and owners.
+- Hidden messages remain auditable for admins while showing a removed-message placeholder to chat participants.
 
 ### Booking and Payment Flow
 
@@ -147,6 +169,9 @@ sequenceDiagram
 - Saving a listing submits draft photos as `Pending`.
 - Only `Approved` photos appear publicly.
 - Admins can approve or reject the listing and pending photos.
+- Owners can reorder images and mark one approved image as the cover photo.
+- Uploaded warehouse documents start as `Pending`; approved non-expired documents show public verified badges.
+- Admins can feature approved warehouses for a chosen number of days. Active featured warehouses are boosted in search, map results and public cards.
 
 ## Project Structure
 
@@ -154,7 +179,8 @@ sequenceDiagram
 backend/
   Warehouse.Api/
     Controllers/    HTTP endpoints
-    Services/       booking, payment, token and image-storage logic
+    Hubs/           SignalR hubs
+    Services/       booking, chat, payment, token, image and document-storage logic
     Dtos/           request and response shapes
     Models/         entities and enums
     Data/           EF Core DbContext
@@ -165,7 +191,7 @@ frontend/
   src/app/
     core/           auth service, interceptor, guards and error helper
     shared/         models, pipes, date helpers and reusable components
-    features/       home, warehouses, auth, owner, bookings and admin screens
+    features/       home, warehouses, auth, owner, bookings, chat and admin screens
 ```
 
 ## Getting Started
@@ -215,11 +241,11 @@ dotnet run --launch-profile https
 
 The API runs at `https://localhost:7235` when using the included HTTPS launch profile. In development, Scalar API docs are available at `https://localhost:7235/scalar/v1`.
 
-### Demo Image Storage
+### Demo File Storage
 
-For the free live demo, uploaded warehouse photos are intentionally kept under `backend/Warehouse.Api/wwwroot/uploads` and committed to the repository. This lets the deployed demo show the same warehouse images without needing S3, Azure Blob or another paid storage service.
+For the free live demo, uploaded warehouse photos and documents are intentionally kept under `backend/Warehouse.Api/wwwroot/uploads` and committed to the repository when they are sample/demo assets. This lets the deployed demo show the same files without needing S3, Azure Blob or another paid storage service.
 
-Before deploying the demo, create any extra sample warehouses, upload their photos locally, verify the files appear in `backend/Warehouse.Api/wwwroot/uploads`, and commit those image files with the database/demo seed state you plan to use. New uploads made after deployment may be lost on free hosting if the server restarts or redeploys.
+Before deploying the demo, create any extra sample warehouses, upload their photos/documents locally, verify the files appear in `backend/Warehouse.Api/wwwroot/uploads`, and commit those files with the database/demo seed state you plan to use. New uploads made after deployment may be lost on free hosting if the server restarts or redeploys.
 
 ### Demo Email Links
 
@@ -307,12 +333,17 @@ Backend tests cover booking rules, booking creation, payment webhook handling, i
 | Public | `GET /warehouses`, `GET /warehouses/{id}`, `GET /warehouses/{id}/availability`, `GET /warehouses/{id}/reviews` |
 | Saved warehouses | `GET /saved-warehouses`, `POST /saved-warehouses/{warehouseId}`, `DELETE /saved-warehouses/{warehouseId}` |
 | Renter bookings | `POST /bookings`, `GET /bookings/my`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel`, `POST /bookings/{id}/review` |
+| Booking chat | `GET /bookings/{bookingId}/messages`, `POST /bookings/{bookingId}/messages`, `POST /bookings/{bookingId}/messages/read`, `POST /bookings/{bookingId}/messages/{messageId}/report`, SignalR hub `/hubs/booking-chat` |
 | Payments | `POST /payments/create-order`, `POST /payments/verify`, `POST /payments/webhook` |
 | Owner warehouses | `GET /owner/warehouses`, `POST /owner/warehouses`, `GET /owner/warehouses/{id}`, `PUT /owner/warehouses/{id}`, `DELETE /owner/warehouses/{id}` |
-| Owner images | `POST /owner/warehouses/{warehouseId}/images`, `DELETE /owner/warehouses/{warehouseId}/images/{imageId}` |
+| Owner images | `POST /owner/warehouses/{warehouseId}/images`, `PUT /owner/warehouses/{warehouseId}/images/order`, `PUT /owner/warehouses/{warehouseId}/images/{imageId}/cover`, `DELETE /owner/warehouses/{warehouseId}/images/{imageId}` |
+| Owner documents | `POST /owner/warehouses/{warehouseId}/documents`, `DELETE /owner/warehouses/{warehouseId}/documents/{documentId}` |
 | Owner availability | `GET /owner/warehouses/{warehouseId}/blocked-dates`, `POST /owner/warehouses/{warehouseId}/blocked-dates`, `DELETE /owner/warehouses/{warehouseId}/blocked-dates/{id}` |
-| Owner bookings | `GET /owner/bookings` |
-| Admin | `GET /admin/warehouses/pending`, `POST /admin/warehouses/{id}/approve`, `POST /admin/warehouses/{id}/reject`, `POST /admin/images/{imageId}/reject`, `GET /admin/users`, `PUT /admin/users/{id}/block`, `GET /admin/stats` |
+| Owner bookings | `GET /owner/bookings`, `PUT /bookings/{id}/review/reply` |
+| Admin listings | `GET /admin/warehouses/pending`, `GET /admin/warehouses/approved`, `POST /admin/warehouses/{id}/approve`, `POST /admin/warehouses/{id}/reject`, `POST /admin/warehouses/{id}/feature`, `POST /admin/warehouses/{id}/unfeature` |
+| Admin media/docs | `POST /admin/images/{imageId}/reject`, `POST /admin/documents/{documentId}/approve`, `POST /admin/documents/{documentId}/reject` |
+| Admin chat moderation | `GET /admin/chat/reports`, `POST /admin/chat/messages/{messageId}/moderate`, `POST /admin/bookings/{bookingId}/chat-freeze`, `POST /admin/bookings/{bookingId}/chat-unfreeze` |
+| Admin users/stats | `GET /admin/users`, `PUT /admin/users/{id}/block`, `GET /admin/stats` |
 
 ## Known Limitations and Future Work
 
@@ -321,9 +352,10 @@ Backend tests cover booking rules, booking creation, payment webhook handling, i
 - Email delivery is demo-mode console logging. Use SMTP, SendGrid, Resend or another provider for production email delivery.
 - JWTs and refresh tokens are stored in `localStorage`. HttpOnly secure cookies would reduce exposure from XSS bugs.
 - Login endpoints do not have rate limiting.
-- Reviews are not moderated, edited or deleted.
+- Reviews can receive owner replies, but review editing/deletion and review moderation are not yet implemented.
 - Admin user data is loaded as one list and filtered in the frontend. Add backend paging for larger datasets.
-- Search is filter-based only. Add a map view if location browsing becomes important.
+- Map search uses public OpenStreetMap tiles directly from the browser; production deployments should review tile provider usage policy and consider a paid tile service if traffic grows.
+- Coupons/discounts are not implemented yet. The preferred future model is platform-funded coupons capped by platform commission so owner payouts are protected.
 - Payments are test-mode only. Live payments need Razorpay account activation, live keys and production webhook handling.
 
 ## Author

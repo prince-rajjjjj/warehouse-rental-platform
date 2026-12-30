@@ -99,6 +99,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'bookings/:id/chat',
+    loadComponent: () =>
+      import('@features/bookings/booking-chat/booking-chat').then((m) => m.BookingChat),
+    canActivate: [authGuard],
+  },
+  {
     path: 'renter/profile',
     loadComponent: () => import('@features/profile/profile').then((m) => m.Profile),
     canActivate: [authGuard, roleGuard('Renter')],
@@ -118,6 +124,14 @@ export const routes: Routes = [
   {
     path: 'admin/users',
     loadComponent: () => import('@features/admin/admin-users/admin-users').then((m) => m.AdminUsers),
+    canActivate: [authGuard, roleGuard('Admin')],
+  },
+  {
+    path: 'admin/chat',
+    loadComponent: () =>
+      import('@features/admin/admin-chat-moderation/admin-chat-moderation').then(
+        (m) => m.AdminChatModeration,
+      ),
     canActivate: [authGuard, roleGuard('Admin')],
   },
   { path: '**', redirectTo: '' },

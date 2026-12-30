@@ -8,6 +8,7 @@ public class AdminWarehouseDto : WarehouseDto
     public string OwnerEmail { get; set; } = string.Empty;
     public bool ListingNeedsReview { get; set; }
     public List<ImageDto> PendingImages { get; set; } = new();
+    public List<WarehouseDocumentDto> PendingDocuments { get; set; } = new();
 }
 
 public class AdminUserDto
@@ -23,6 +24,12 @@ public class AdminUserDto
 public class BlockRequest
 {
     public bool IsBlocked { get; set; }
+}
+
+public class FeatureWarehouseRequest
+{
+    [System.ComponentModel.DataAnnotations.Range(1, 365)]
+    public int Days { get; set; } = 30;
 }
 
 public class AdminStatsDto

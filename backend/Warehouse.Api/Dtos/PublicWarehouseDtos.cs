@@ -75,6 +75,9 @@ public class PublicWarehouseDto
     public string OwnerName { get; set; } = string.Empty;
     public double? AverageRating { get; set; }
     public int ReviewCount { get; set; }
+    public bool IsFeatured { get; set; }
+    public DateTime? FeaturedUntil { get; set; }
     public bool IsSaved { get; set; }
     public List<string> ImageUrls { get; set; } = new();
+    public List<WarehouseDocumentType> VerifiedDocumentTypes { get; set; } = new();
 }

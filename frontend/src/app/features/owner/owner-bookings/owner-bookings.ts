@@ -138,6 +138,49 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
                   </div>
                 </dl>
 
+                @if (b.reviewRating) {
+                  <section class="review-box">
+                    <div class="review-head">
+                      <div>
+                        <span class="stars">{{ stars(b.reviewRating) }}</span>
+                        <strong>{{ b.reviewRating }}/5</strong>
+                      </div>
+                      @if (b.reviewCreatedAt) {
+                        <span class="muted">{{ b.reviewCreatedAt | date: 'dd MMM yyyy' }}</span>
+                      }
+                    </div>
+                    @if (b.reviewComment) {
+                      <p class="review-comment">{{ b.reviewComment }}</p>
+                    } @else {
+                      <p class="muted">Renter left a rating without a written comment.</p>
+                    }
+
+                    <label class="reply-field">
+                      <span>Owner response</span>
+                      <textarea
+                        rows="3"
+                        maxlength="1000"
+                        placeholder="Reply publicly to this review"
+                        [value]="replyDraft(b)"
+                        (input)="updateReplyDraft(b.id, $any($event.target).value)"
+                      ></textarea>
+                    </label>
+                    <div class="reply-actions">
+                      @if (b.reviewOwnerReplyAt) {
+                        <span class="muted">Last replied {{ b.reviewOwnerReplyAt | date: 'dd MMM yyyy, h:mm a' }}</span>
+                      }
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="saveReply(b)"
+                        [disabled]="savingReplyId() === b.id"
+                      >
+                        {{ savingReplyId() === b.id ? 'Saving...' : 'Save response' }}
+                      </button>
+                    </div>
+                  </section>
+                }
+
                 @if (b.status === 'Confirmed' || b.status === 'Completed') {
                   <p class="contact">
                     @if (b.renterEmail) {
@@ -150,12 +193,35 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
                     }
                   </p>
                   <div class="card-actions">
+                    <a mat-stroked-button [routerLink]="['/bookings', b.id, 'chat']">
+                      Open chat
+                      @if (b.unreadMessageCount > 0) {
+                        <span class="unread">{{ b.unreadMessageCount }}</span>
+                      }
+                    </a>
                     <a mat-stroked-button [routerLink]="['/bookings', b.id, 'receipt']">
                       View receipt
                     </a>
                   </div>
                 } @else if (b.status === 'PendingPayment') {
                   <p class="muted">Contact details appear after the renter pays.</p>
+                  <div class="card-actions">
+                    <a mat-stroked-button [routerLink]="['/bookings', b.id, 'chat']">
+                      Open chat
+                      @if (b.unreadMessageCount > 0) {
+                        <span class="unread">{{ b.unreadMessageCount }}</span>
+                      }
+                    </a>
+                  </div>
+                } @else {
+                  <div class="card-actions">
+                    <a mat-stroked-button [routerLink]="['/bookings', b.id, 'chat']">
+                      Open chat
+                      @if (b.unreadMessageCount > 0) {
+                        <span class="unread">{{ b.unreadMessageCount }}</span>
+                      }
+                    </a>
+                  </div>
                 }
               </mat-card-content>
             </mat-card>
@@ -292,6 +358,61 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
     .contact a {
       color: inherit;
     }
+    .review-box {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px solid var(--gh-border-soft);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .review-head,
+    .reply-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .review-head > div {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .stars {
+      color: var(--gh-accent);
+      letter-spacing: 0.03em;
+      font-weight: 900;
+    }
+    .review-comment {
+      margin: 0;
+      white-space: pre-line;
+    }
+    .reply-field {
+      display: grid;
+      gap: 6px;
+      color: var(--gh-accent);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .reply-field textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 88px;
+      padding: 12px;
+      border: 1px solid var(--gh-border);
+      border-radius: 8px;
+      background: var(--gh-surface);
+      color: var(--gh-text);
+      font: inherit;
+      font-weight: 500;
+    }
+    .reply-field textarea:focus {
+      border-color: var(--gh-accent);
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(141, 238, 133, 0.14);
+    }
     .card-actions {
       display: flex;
       justify-content: flex-end;
@@ -330,6 +451,20 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
     .badge.Rejected {
       background: var(--gh-neutral-bg);
       color: var(--gh-text-muted);
+    }
+    .unread {
+      display: inline-grid;
+      place-items: center;
+      min-width: 18px;
+      height: 18px;
+      margin-left: 6px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--gh-accent);
+      color: #071007;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
     }
     .empty {
       max-width: 560px;
@@ -377,6 +512,8 @@ export class OwnerBookings {
   loading = signal(true);
   error = signal<string | null>(null);
   filter = signal<Filter>('All');
+  replyDrafts = signal<Record<number, string>>({});
+  savingReplyId = signal<number | null>(null);
 
   // computed() values are recalculated automatically when the signals they read change.
   visible = computed(() => {
@@ -414,12 +551,54 @@ export class OwnerBookings {
     return 'In progress';
   }
 
+  stars(rating: number): string {
+    return '★'.repeat(rating) + '☆'.repeat(Math.max(0, 5 - rating));
+  }
+
+  replyDraft(b: Booking): string {
+    const drafts = this.replyDrafts();
+    return drafts[b.id] ?? b.reviewOwnerReply ?? '';
+  }
+
+  updateReplyDraft(bookingId: number, value: string): void {
+    this.replyDrafts.update((drafts) => ({ ...drafts, [bookingId]: value }));
+  }
+
+  saveReply(b: Booking): void {
+    if (this.savingReplyId()) return;
+
+    const reply = this.replyDraft(b).trim();
+    this.savingReplyId.set(b.id);
+    this.error.set(null);
+    this.service.replyToReview(b.id, { reply: reply || null }).subscribe({
+      next: () => {
+        const now = reply ? new Date().toISOString() : null;
+        this.items.update((items) =>
+          items.map((item) =>
+            item.id === b.id
+              ? { ...item, reviewOwnerReply: reply || null, reviewOwnerReplyAt: now }
+              : item,
+          ),
+        );
+        this.replyDrafts.update((drafts) => ({ ...drafts, [b.id]: reply }));
+        this.savingReplyId.set(null);
+      },
+      error: (e) => {
+        this.error.set(extractError(e));
+        this.savingReplyId.set(null);
+      },
+    });
+  }
+
   load(): void {
     this.loading.set(true);
     this.error.set(null);
     this.service.getForOwner().subscribe({
       next: (list) => {
         this.items.set(list);
+        this.replyDrafts.set(
+          Object.fromEntries(list.map((b) => [b.id, b.reviewOwnerReply ?? ''])),
+        );
         this.loading.set(false);
       },
       error: (e) => {

@@ -13,4 +13,6 @@ public class Review
     public int Rating { get; set; }   // 1 to 5
     public string? Comment { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? OwnerReply { get; set; }
+    public DateTime? OwnerReplyAt { get; set; }
 }

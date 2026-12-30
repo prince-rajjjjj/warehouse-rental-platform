@@ -23,6 +23,7 @@ public class SavedWarehousesController : ControllerBase
     public async Task<ActionResult<List<PublicWarehouseDto>>> GetAll()
     {
         var userId = CurrentUserId;
+        var now = DateTime.UtcNow;
         var items = await _db.SavedWarehouses
             .AsNoTracking()
             .Where(s => s.UserId == userId && s.WarehouseListing.Status == ListingStatus.Approved)
@@ -43,10 +44,22 @@ public class SavedWarehousesController : ControllerBase
                 OwnerName = s.WarehouseListing.Owner.Name,
                 AverageRating = s.WarehouseListing.Reviews.Average(r => (double?)r.Rating),
                 ReviewCount = s.WarehouseListing.Reviews.Count,
+                IsFeatured = s.WarehouseListing.IsFeatured
+                    && (s.WarehouseListing.FeaturedUntil == null || s.WarehouseListing.FeaturedUntil > now),
+                FeaturedUntil = s.WarehouseListing.FeaturedUntil,
                 IsSaved = true,
                 ImageUrls = s.WarehouseListing.Images
                     .Where(i => i.Status == ImageStatus.Approved)
+                    .OrderByDescending(i => i.IsCover)
+                    .ThenBy(i => i.DisplayOrder)
+                    .ThenBy(i => i.Id)
                     .Select(i => i.Url)
+                    .ToList(),
+                VerifiedDocumentTypes = s.WarehouseListing.Documents
+                    .Where(d => d.Status == WarehouseDocumentStatus.Approved
+                        && (d.ExpiresOn == null || d.ExpiresOn >= DateOnly.FromDateTime(DateTime.UtcNow)))
+                    .Select(d => d.Type)
+                    .Distinct()
                     .ToList()
             })
             .ToListAsync();

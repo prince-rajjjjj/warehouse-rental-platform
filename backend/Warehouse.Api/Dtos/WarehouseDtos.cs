@@ -51,9 +51,12 @@ public class WarehouseDto
     public WarehouseType Type { get; set; }
     public string? Amenities { get; set; }
     public ListingStatus Status { get; set; }
+    public bool IsFeatured { get; set; }
+    public DateTime? FeaturedUntil { get; set; }
     public DateTime CreatedAt { get; set; }
     public List<string> ImageUrls { get; set; } = new();
     public List<ImageDto> Images { get; set; } = new();
+    public List<WarehouseDocumentDto> Documents { get; set; } = new();
 }
 
 public class ImageDto
@@ -61,4 +64,44 @@ public class ImageDto
     public int Id { get; set; }
     public string Url { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public int DisplayOrder { get; set; }
+    public bool IsCover { get; set; }
+}
+
+public class ImageOrderDto
+{
+    public int Id { get; set; }
+    public int DisplayOrder { get; set; }
+}
+
+public class ReorderImagesRequest
+{
+    public List<ImageOrderDto> Images { get; set; } = new();
+}
+
+public class CoverImageRequest
+{
+    public int ImageId { get; set; }
+}
+
+public class WarehouseDocumentDto
+{
+    public int Id { get; set; }
+    public WarehouseDocumentType Type { get; set; }
+    public string TypeLabel { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string OriginalFileName { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateOnly? ExpiresOn { get; set; }
+    public DateTime UploadedAt { get; set; }
+    public bool IsExpired { get; set; }
+}
+
+public class UploadWarehouseDocumentRequest
+{
+    public WarehouseDocumentType Type { get; set; } = WarehouseDocumentType.OtherCompliance;
+    public string? Title { get; set; }
+    public DateOnly? ExpiresOn { get; set; }
+    public IFormFile File { get; set; } = null!;
 }

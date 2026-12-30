@@ -14,7 +14,10 @@ import { Booking } from '@shared/models';
   template: `
     <div class="page">
       @if (backLink(); as link) {
-        <a class="back-link no-print" [routerLink]="link">Back to bookings</a>
+        <a class="back-link no-print" [routerLink]="link">
+          <span class="back-icon" aria-hidden="true">&larr;</span>
+          Back to bookings
+        </a>
       }
 
       <header class="toolbar">
@@ -178,13 +181,29 @@ import { Booking } from '@shared/models';
     }
     .back-link {
       display: inline-flex;
+      align-items: center;
+      gap: 8px;
       margin-bottom: 18px;
       color: var(--gh-accent);
       font-weight: 700;
       text-decoration: none;
     }
-    .back-link:hover {
-      text-decoration: underline;
+    .back-icon {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border: 1px solid color-mix(in srgb, var(--gh-accent) 60%, transparent);
+      border-radius: 999px;
+      font-size: 16px;
+      line-height: 1;
+      transition:
+        background 160ms ease,
+        transform 160ms ease;
+    }
+    .back-link:hover .back-icon {
+      background: var(--gh-accent-soft);
+      transform: translateX(-2px);
     }
     .receipt {
       padding: 14px;

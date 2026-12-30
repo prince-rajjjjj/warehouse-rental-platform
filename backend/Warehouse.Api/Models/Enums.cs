@@ -20,4 +20,15 @@ public enum PaymentStatus { Created = 0, Paid = 1, Failed = 2 }
 
 public enum ImageStatus { Draft = 0, Pending = 1, Approved = 2, Rejected = 3 }
 
+public enum WarehouseDocumentStatus { Draft = 0, Pending = 1, Approved = 2, Rejected = 3 }
+
+public enum WarehouseDocumentType
+{
+    OwnershipProof = 0,
+    FireSafetyCertificate = 1,
+    Insurance = 2,
+    BusinessRegistration = 3,
+    OtherCompliance = 4
+}
+
 public enum AuthEmailTokenPurpose { EmailVerification = 0, PasswordReset = 1, PhoneVerification = 2 }

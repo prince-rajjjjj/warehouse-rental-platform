@@ -90,6 +90,9 @@ import { extractError } from '@core/http/http-error';
                     >{{ w.status }}</span
                   >
                   <span>{{ w.type }}</span>
+                  @if (w.isFeatured) {
+                    <span class="badge featured">Featured</span>
+                  }
                 </div>
                 <dl>
                   <div>
@@ -109,9 +112,7 @@ import { extractError } from '@core/http/http-error';
                     <dd>{{ w.createdAt | date: 'dd MMM yyyy' }}</dd>
                   </div>
                 </dl>
-                @if (w.amenities) {
-                  <p class="amenities">{{ w.amenities }}</p>
-                }
+                <p class="amenities">{{ w.amenities || 'No amenities listed yet.' }}</p>
                 @if (photoCount(w, 'Draft') > 0) {
                   <p class="note">
                     {{ photoCount(w, 'Draft') }} photo(s) not submitted yet. Open Edit and click
@@ -195,8 +196,12 @@ import { extractError } from '@core/http/http-error';
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
       gap: 16px;
+      align-items: stretch;
     }
     .card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
       padding: 8px;
       overflow: hidden;
     }
@@ -213,6 +218,31 @@ import { extractError } from '@core/http/http-error';
       place-items: center;
       color: var(--gh-text-muted);
       font-weight: 700;
+    }
+    .card mat-card-header {
+      min-height: 118px;
+      padding: 8px 16px 0;
+    }
+    .card mat-card-title {
+      display: -webkit-box;
+      min-height: 2.42em;
+      overflow: hidden;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      line-height: 1.21;
+    }
+    .card mat-card-subtitle {
+      display: -webkit-box;
+      min-height: 2.8em;
+      overflow: hidden;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      line-height: 1.4;
+    }
+    .card mat-card-content {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
     }
     .topline {
       display: flex;
@@ -242,6 +272,19 @@ import { extractError } from '@core/http/http-error';
       font-weight: 700;
       text-align: right;
     }
+    .amenities {
+      display: -webkit-box;
+      min-height: 4.5em;
+      margin: 20px 0 0;
+      overflow: hidden;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      line-height: 1.5;
+    }
+    .card mat-card-actions {
+      margin-top: auto;
+      padding: 8px 16px 12px;
+    }
     .amenities,
     .note,
     .muted {
@@ -270,6 +313,12 @@ import { extractError } from '@core/http/http-error';
     .badge.rejected {
       background: var(--gh-bad-bg);
       color: var(--gh-bad-text);
+    }
+    .badge.featured {
+      background: var(--gh-accent-soft);
+      color: var(--gh-accent);
+      border: 1px solid color-mix(in srgb, var(--gh-accent) 35%, transparent);
+      font-weight: 800;
     }
     .empty {
       max-width: 560px;

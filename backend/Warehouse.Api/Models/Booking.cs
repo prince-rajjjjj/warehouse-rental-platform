@@ -14,7 +14,13 @@ public class Booking
     public BookingStatus Status { get; set; } = BookingStatus.PendingPayment;
     public DateTime? HoldExpiresAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public bool IsChatFrozen { get; set; }
+    public DateTime? ChatFrozenAt { get; set; }
+    public int? ChatFrozenById { get; set; }
+    public User? ChatFrozenBy { get; set; }
+    public string? ChatFreezeReason { get; set; }
 
     public List<Payment> Payments { get; set; } = new();
+    public List<BookingMessage> Messages { get; set; } = new();
     public Review? Review { get; set; }
 }

@@ -1,7 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -13,6 +14,24 @@ import { PublicWarehouse, WarehouseType } from '@shared/models';
 import { debounceTime } from 'rxjs';
 import { WarehouseService } from '../warehouse.service';
 
+interface MapTile {
+  key: string;
+  url: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface MapPoint {
+  x: number;
+  y: number;
+}
+
+const MAP_WIDTH = 900;
+const MAP_HEIGHT = 520;
+const TILE_SIZE = 256;
+
 @Component({
   selector: 'app-search',
   imports: [
@@ -22,6 +41,8 @@ import { WarehouseService } from '../warehouse.service';
     MatInputModule,
     MatPaginatorModule,
     MatSelectModule,
+    CurrencyPipe,
+    RouterLink,
     WarehouseCard,
   ],
   template: `
@@ -119,13 +140,117 @@ import { WarehouseService } from '../warehouse.service';
       } @else if (items().length === 0) {
         <p class="muted">No warehouses found. Try changing the filters.</p>
       } @else {
-        <p class="count">{{ total() }} warehouse{{ total() === 1 ? '' : 's' }} found</p>
-
-        <div class="grid">
-          @for (w of items(); track w.id) {
-            <app-warehouse-card [warehouse]="w" />
-          }
+        <div class="results-head">
+          <p class="count">{{ total() }} warehouse{{ total() === 1 ? '' : 's' }} found</p>
+          <div class="view-toggle" aria-label="Choose results view">
+            <button type="button" [class.active]="viewMode() === 'list'" (click)="viewMode.set('list')">List</button>
+            <button type="button" [class.active]="viewMode() === 'map'" (click)="viewMode.set('map')">Map</button>
+          </div>
         </div>
+
+        @if (viewMode() === 'map') {
+          <section class="map-layout" aria-label="Warehouse map view">
+            <div class="map-canvas" [class.empty]="mappable().length === 0">
+              @if (mappable().length === 0) {
+                <p>No mapped warehouses in these results. Add latitude and longitude to listings to show pins.</p>
+              } @else {
+                <div class="map-tiles" aria-hidden="true">
+                  @for (tile of mapTiles(); track tile.key) {
+                    <img
+                      class="map-tile"
+                      [src]="tile.url"
+                      alt=""
+                      [style.left.%]="tile.left"
+                      [style.top.%]="tile.top"
+                      [style.width.%]="tile.width"
+                      [style.height.%]="tile.height"
+                    />
+                  }
+                </div>
+
+                <div class="map-controls" aria-label="Map navigation">
+                  <button type="button" (click)="zoomMap(1)" aria-label="Zoom in">+</button>
+                  <button type="button" (click)="zoomMap(-1)" aria-label="Zoom out">−</button>
+                  <button type="button" (click)="fitMapToResults()" aria-label="Recenter map">⌖</button>
+                </div>
+
+                <div class="pan-controls" aria-label="Pan map">
+                  <button type="button" class="pan-up" (click)="panMap(0, -1)" aria-label="Pan north">↑</button>
+                  <button type="button" class="pan-left" (click)="panMap(-1, 0)" aria-label="Pan west">←</button>
+                  <button type="button" class="pan-right" (click)="panMap(1, 0)" aria-label="Pan east">→</button>
+                  <button type="button" class="pan-down" (click)="panMap(0, 1)" aria-label="Pan south">↓</button>
+                </div>
+
+                @for (w of mappable(); track w.id) {
+                  <button
+                    type="button"
+                    class="pin"
+                    [class.active]="selectedMapId() === w.id"
+                    [style.left.%]="mapX(w)"
+                    [style.top.%]="mapY(w)"
+                    (click)="selectMapWarehouse(w)"
+                    [attr.aria-label]="'Show ' + w.title + ' on map'"
+                  >
+                    <span class="pin-dot"></span>
+                    <span class="pin-price">{{ w.pricePerMonth | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+                  </button>
+                }
+                <a
+                  class="map-attribution"
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noreferrer"
+                  >© OpenStreetMap</a
+                >
+              }
+            </div>
+
+            <aside class="map-panel">
+              <p class="map-count">{{ mappable().length }} mapped on this page</p>
+              @if (selectedWarehouse(); as selected) {
+                <article class="selected">
+                  <div class="selected-tags">
+                    <span>{{ selected.type }} warehouse</span>
+                    @if (selected.isFeatured) {
+                      <span>Featured</span>
+                    }
+                  </div>
+                  <h2>{{ selected.title }}</h2>
+                  <p>{{ selected.address }}, {{ selected.city }}</p>
+                  <strong>{{ selected.pricePerMonth | currency: 'INR' : 'symbol' : '1.0-0' }} / month</strong>
+                  <a [routerLink]="['/warehouse', selected.id]">View details</a>
+                </article>
+              }
+
+              <div class="map-list">
+                @for (w of items(); track w.id) {
+                  <button
+                    type="button"
+                    class="map-row"
+                    [class.active]="selectedMapId() === w.id"
+                    [class.unmapped]="!hasCoordinates(w)"
+                    (click)="selectMapWarehouse(w)"
+                  >
+                    <span>
+                      <strong>{{ w.title }}</strong>
+                      <small>{{ w.city }} · {{ w.sizeSqFt }} sq ft</small>
+                      @if (w.isFeatured) {
+                        <small class="featured-row-label">Featured</small>
+                      }
+                    </span>
+                    <em>{{ hasCoordinates(w) ? 'Mapped' : 'No pin' }}</em>
+                  </button>
+                }
+              </div>
+            </aside>
+          </section>
+        } @else {
+          <div class="grid">
+            @for (w of items(); track w.id) {
+              <app-warehouse-card [warehouse]="w" />
+            }
+          </div>
+        }
 
         <mat-paginator
           [length]="total()"
@@ -159,11 +284,307 @@ import { WarehouseService } from '../warehouse.service';
       gap: 12px;
       margin-top: 12px;
     }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; margin: 16px 0 24px; }
-    .count { margin: 24px 0 0; color: var(--gh-text-muted); }
+    .results-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 24px 0 16px;
+    }
+    .view-toggle {
+      display: inline-flex;
+      padding: 4px;
+      border: 1px solid var(--gh-border);
+      border-radius: 999px;
+      background: var(--gh-surface);
+    }
+    .view-toggle button {
+      min-width: 68px;
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: transparent;
+      color: var(--gh-text-muted);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .view-toggle button.active {
+      background: var(--gh-accent);
+      color: #061006;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; margin: 0 0 24px; }
+    .count { margin: 0; color: var(--gh-text-muted); }
+    .map-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 0.38fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .map-canvas {
+      position: relative;
+      min-height: 520px;
+      overflow: hidden;
+      border: 1px solid var(--gh-border);
+      border-radius: 16px;
+      background: #101512;
+    }
+    .map-canvas.empty {
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+      color: var(--gh-text-muted);
+    }
+    .map-tiles {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #111714;
+    }
+    .map-tiles::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(5, 8, 6, 0.08), rgba(5, 8, 6, 0.22)),
+        radial-gradient(circle at 20% 18%, rgba(141, 238, 133, 0.12), transparent 32%);
+      pointer-events: none;
+    }
+    .map-tile {
+      position: absolute;
+      object-fit: cover;
+      filter: saturate(0.8) brightness(0.72) contrast(1.08);
+      transform: translateZ(0);
+      user-select: none;
+      pointer-events: none;
+    }
+    .map-controls,
+    .pan-controls {
+      position: absolute;
+      z-index: 4;
+      display: grid;
+      gap: 6px;
+    }
+    .map-controls {
+      top: 12px;
+      left: 12px;
+    }
+    .pan-controls {
+      right: 12px;
+      bottom: 36px;
+      grid-template-columns: repeat(3, 34px);
+      grid-template-rows: repeat(3, 34px);
+    }
+    .map-controls button,
+    .pan-controls button {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--gh-border);
+      border-radius: 8px;
+      background: rgba(18, 21, 20, 0.9);
+      color: var(--gh-text);
+      font: inherit;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+    .map-controls button:hover,
+    .pan-controls button:hover {
+      border-color: var(--gh-accent);
+      color: var(--gh-accent);
+    }
+    .pan-up {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .pan-left {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .pan-right {
+      grid-column: 3;
+      grid-row: 2;
+    }
+    .pan-down {
+      grid-column: 2;
+      grid-row: 3;
+    }
+    .map-attribution {
+      position: absolute;
+      right: 10px;
+      bottom: 8px;
+      z-index: 4;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: rgba(18, 21, 20, 0.78);
+      color: var(--gh-text-muted);
+      font-size: 11px;
+      text-decoration: none;
+    }
+    .pin {
+      position: absolute;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 170px;
+      padding: 6px 9px;
+      border: 1px solid rgba(141, 238, 133, 0.42);
+      border-radius: 999px;
+      background: rgba(19, 31, 21, 0.92);
+      color: var(--gh-text);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      transition:
+        border-color 160ms ease,
+        transform 160ms ease,
+        background 160ms ease;
+    }
+    .pin:hover,
+    .pin.active {
+      z-index: 2;
+      border-color: var(--gh-accent);
+      background: rgba(34, 61, 36, 0.96);
+      transform: translate(-50%, -58%);
+    }
+    .pin-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--gh-accent);
+      box-shadow: 0 0 0 5px rgba(141, 238, 133, 0.14);
+      flex: 0 0 auto;
+    }
+    .pin-price {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .map-panel {
+      display: grid;
+      align-content: start;
+      gap: 12px;
+      min-height: 520px;
+      padding: 14px;
+      border: 1px solid var(--gh-border);
+      border-radius: 16px;
+      background: var(--gh-surface);
+    }
+    .map-count {
+      margin: 0;
+      color: var(--gh-text-muted);
+      font-weight: 700;
+    }
+    .selected {
+      display: grid;
+      gap: 8px;
+      padding: 14px;
+      border: 1px solid rgba(141, 238, 133, 0.35);
+      border-radius: 12px;
+      background: rgba(141, 238, 133, 0.08);
+    }
+    .selected-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .selected-tags span {
+      color: var(--gh-accent);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      width: fit-content;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--gh-accent-soft);
+    }
+    .selected h2,
+    .selected p {
+      margin: 0;
+    }
+    .selected p {
+      color: var(--gh-text-muted);
+    }
+    .selected a {
+      width: fit-content;
+      color: var(--gh-accent);
+      font-weight: 800;
+      text-decoration: none;
+    }
+    .map-list {
+      display: grid;
+      gap: 8px;
+      max-height: 260px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+    .map-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--gh-border-soft);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--gh-text);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .map-row.active {
+      border-color: rgba(141, 238, 133, 0.55);
+      background: rgba(141, 238, 133, 0.08);
+    }
+    .map-row.unmapped {
+      opacity: 0.6;
+    }
+    .map-row span {
+      display: grid;
+      min-width: 0;
+      gap: 3px;
+    }
+    .map-row strong,
+    .map-row small {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .map-row small,
+    .map-row em {
+      color: var(--gh-text-muted);
+      font-style: normal;
+      font-size: 12px;
+    }
+    .map-row .featured-row-label {
+      color: var(--gh-accent);
+      font-weight: 800;
+    }
     .muted { color: var(--gh-text-muted); }
     .error { color: var(--gh-error); }
     mat-paginator { background: transparent; }
+    @media (max-width: 860px) {
+      .results-head,
+      .map-layout {
+        grid-template-columns: 1fr;
+      }
+      .results-head {
+        display: grid;
+      }
+      .view-toggle {
+        width: fit-content;
+      }
+      .map-canvas {
+        min-height: 420px;
+      }
+    }
   `,
 })
 export class Search {
@@ -178,6 +599,58 @@ export class Search {
   pageSize = signal(12);
   loading = signal(true);
   error = signal<string | null>(null);
+  viewMode = signal<'list' | 'map'>('list');
+  selectedMapId = signal<number | null>(null);
+  mapCenter = signal({ latitude: 20.5937, longitude: 78.9629 });
+  mapZoom = signal(5);
+
+  mappable = computed(() => this.items().filter((w) => this.hasCoordinates(w)));
+  selectedWarehouse = computed(() => {
+    const selectedId = this.selectedMapId();
+    return this.items().find((w) => w.id === selectedId) ?? this.mappable()[0] ?? null;
+  });
+  mapBounds = computed(() => {
+    const mapped = this.mappable();
+    if (mapped.length === 0) return null;
+    const latitudes = mapped.map((w) => w.latitude!);
+    const longitudes = mapped.map((w) => w.longitude!);
+
+    return {
+      minLat: Math.min(...latitudes),
+      maxLat: Math.max(...latitudes),
+      minLng: Math.min(...longitudes),
+      maxLng: Math.max(...longitudes),
+    };
+  });
+  mapTiles = computed<MapTile[]>(() => {
+    const center = this.latLngToWorld(this.mapCenter().latitude, this.mapCenter().longitude, this.mapZoom());
+    const halfWidth = MAP_WIDTH / 2;
+    const halfHeight = MAP_HEIGHT / 2;
+    const minTileX = Math.floor((center.x - halfWidth) / TILE_SIZE) - 1;
+    const maxTileX = Math.floor((center.x + halfWidth) / TILE_SIZE) + 1;
+    const minTileY = Math.floor((center.y - halfHeight) / TILE_SIZE) - 1;
+    const maxTileY = Math.floor((center.y + halfHeight) / TILE_SIZE) + 1;
+    const tiles: MapTile[] = [];
+    const tileCount = 2 ** this.mapZoom();
+
+    for (let x = minTileX; x <= maxTileX; x++) {
+      for (let y = minTileY; y <= maxTileY; y++) {
+        if (y < 0 || y >= tileCount) continue;
+
+        const wrappedX = ((x % tileCount) + tileCount) % tileCount;
+        tiles.push({
+          key: `${this.mapZoom()}-${wrappedX}-${y}`,
+          url: `https://tile.openstreetmap.org/${this.mapZoom()}/${wrappedX}/${y}.png`,
+          left: 50 + ((x * TILE_SIZE - center.x) / MAP_WIDTH) * 100,
+          top: 50 + ((y * TILE_SIZE - center.y) / MAP_HEIGHT) * 100,
+          width: (TILE_SIZE / MAP_WIDTH) * 100,
+          height: (TILE_SIZE / MAP_HEIGHT) * 100,
+        });
+      }
+    }
+
+    return tiles;
+  });
 
   form = this.fb.nonNullable.group({
     city: [''],
@@ -281,6 +754,10 @@ export class Search {
         next: (r) => {
           this.items.set(r.items);
           this.total.set(r.totalCount);
+          if (!r.items.some((w) => w.id === this.selectedMapId())) {
+            this.selectedMapId.set(r.items.find((w) => this.hasCoordinates(w))?.id ?? null);
+          }
+          this.fitMapToResults();
           this.loading.set(false);
         },
         error: (e) => {
@@ -320,5 +797,80 @@ export class Search {
     return Object.fromEntries(
       Object.entries(values).filter(([, value]) => value !== null && value !== undefined && value !== ''),
     );
+  }
+
+  hasCoordinates(w: PublicWarehouse): boolean {
+    return w.latitude !== null && w.longitude !== null;
+  }
+
+  selectMapWarehouse(w: PublicWarehouse): void {
+    if (this.hasCoordinates(w)) {
+      this.selectedMapId.set(w.id);
+      this.mapCenter.set({ latitude: w.latitude!, longitude: w.longitude! });
+    }
+  }
+
+  mapX(w: PublicWarehouse): number {
+    if (w.latitude === null || w.longitude === null) return 50;
+
+    const center = this.latLngToWorld(this.mapCenter().latitude, this.mapCenter().longitude, this.mapZoom());
+    const point = this.latLngToWorld(w.latitude, w.longitude, this.mapZoom());
+    return 50 + ((point.x - center.x) / MAP_WIDTH) * 100;
+  }
+
+  mapY(w: PublicWarehouse): number {
+    if (w.latitude === null || w.longitude === null) return 50;
+
+    const center = this.latLngToWorld(this.mapCenter().latitude, this.mapCenter().longitude, this.mapZoom());
+    const point = this.latLngToWorld(w.latitude, w.longitude, this.mapZoom());
+    return 50 + ((point.y - center.y) / MAP_HEIGHT) * 100;
+  }
+
+  zoomMap(delta: number): void {
+    const nextZoom = Math.min(17, Math.max(4, this.mapZoom() + delta));
+    this.mapZoom.set(nextZoom);
+  }
+
+  panMap(horizontal: number, vertical: number): void {
+    const center = this.latLngToWorld(this.mapCenter().latitude, this.mapCenter().longitude, this.mapZoom());
+    const next = this.worldToLatLng(center.x + horizontal * 180, center.y + vertical * 140, this.mapZoom());
+    this.mapCenter.set(next);
+  }
+
+  fitMapToResults(): void {
+    const mapped = this.mappable();
+    if (mapped.length === 0) return;
+
+    const bounds = this.mapBounds();
+    if (!bounds) return;
+
+    const latitude = (bounds.minLat + bounds.maxLat) / 2;
+    const longitude = (bounds.minLng + bounds.maxLng) / 2;
+    const span = Math.max(bounds.maxLat - bounds.minLat, bounds.maxLng - bounds.minLng);
+    const zoom = span > 10 ? 5 : span > 5 ? 6 : span > 2 ? 7 : span > 1 ? 8 : span > 0.4 ? 10 : 12;
+    this.mapCenter.set({ latitude, longitude });
+    this.mapZoom.set(zoom);
+  }
+
+  private latLngToWorld(latitude: number, longitude: number, zoom: number): MapPoint {
+    const scale = TILE_SIZE * 2 ** zoom;
+    const sinLatitude = Math.sin((Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI) / 180);
+
+    return {
+      x: ((longitude + 180) / 360) * scale,
+      y: (0.5 - Math.log((1 + sinLatitude) / (1 - sinLatitude)) / (4 * Math.PI)) * scale,
+    };
+  }
+
+  private worldToLatLng(x: number, y: number, zoom: number): { latitude: number; longitude: number } {
+    const scale = TILE_SIZE * 2 ** zoom;
+    const longitude = (x / scale) * 360 - 180;
+    const n = Math.PI - (2 * Math.PI * y) / scale;
+    const latitude = (Math.atan(Math.sinh(n)) * 180) / Math.PI;
+
+    return {
+      latitude: Math.max(-85.0511, Math.min(85.0511, latitude)),
+      longitude: ((((longitude + 180) % 360) + 360) % 360) - 180,
+    };
   }
 }

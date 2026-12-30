@@ -45,6 +45,12 @@ export interface UpdateContactResponse {
 
 export type WarehouseType = 'Dry' | 'Cold' | 'Mixed';
 export type ListingStatus = 'Pending' | 'Approved' | 'Rejected';
+export type WarehouseDocumentType =
+  | 'OwnershipProof'
+  | 'FireSafetyCertificate'
+  | 'Insurance'
+  | 'BusinessRegistration'
+  | 'OtherCompliance';
 
 export interface WarehouseRequest {
   title: string;
@@ -62,9 +68,12 @@ export interface WarehouseRequest {
 export interface OwnerWarehouse extends WarehouseRequest {
   id: number;
   status: ListingStatus;
+  isFeatured: boolean;
+  featuredUntil: string | null;
   createdAt: string;
   imageUrls: string[];
   images: WarehouseImage[];
+  documents: WarehouseDocument[];
 }
 
 export interface PublicWarehouse {
@@ -82,8 +91,11 @@ export interface PublicWarehouse {
   ownerName: string;
   averageRating: number | null;
   reviewCount: number;
+  isFeatured: boolean;
+  featuredUntil: string | null;
   isSaved: boolean;
   imageUrls: string[];
+  verifiedDocumentTypes: WarehouseDocumentType[];
 }
 
 export interface PagedResult<T> {
@@ -116,6 +128,7 @@ export interface AdminWarehouse extends OwnerWarehouse {
   ownerEmail: string;
   listingNeedsReview: boolean;
   pendingImages: WarehouseImage[];
+  pendingDocuments: WarehouseDocument[];
 }
 
 export interface UnavailableRange {
@@ -150,6 +163,77 @@ export interface Booking {
   ownerName?: string | null;
   canReview?: boolean;
   reviewRating?: number | null;
+  reviewComment?: string | null;
+  reviewCreatedAt?: string | null;
+  reviewOwnerReply?: string | null;
+  reviewOwnerReplyAt?: string | null;
+  unreadMessageCount: number;
+  chatFrozen: boolean;
+  chatFreezeReason?: string | null;
+}
+
+export interface BookingChatMessage {
+  id: number;
+  bookingId: number;
+  senderId: number;
+  senderName: string;
+  senderRole: UserRole;
+  message: string;
+  createdAt: string;
+  deliveredAt?: string | null;
+  readAt?: string | null;
+  isHidden: boolean;
+  isReported: boolean;
+}
+
+export interface AdminChatReport {
+  messageId: number;
+  bookingId: number;
+  warehouseTitle: string;
+  warehouseCity: string;
+  senderId: number;
+  senderName: string;
+  senderRole: UserRole;
+  reportedById?: number | null;
+  reportedByName?: string | null;
+  reportReason?: string | null;
+  reportedAt?: string | null;
+  message: string;
+  createdAt: string;
+  isHidden: boolean;
+  hiddenAt?: string | null;
+  reviewedAt?: string | null;
+  moderationNote?: string | null;
+  isAutoFlagged: boolean;
+  chatFrozen: boolean;
+  chatFreezeReason?: string | null;
+}
+
+export interface BookingMessagesRead {
+  bookingId: number;
+  messageIds: number[];
+  readAt: string;
+}
+
+export interface BookingTyping {
+  bookingId: number;
+  userId: number;
+  userName: string;
+  isTyping: boolean;
+}
+
+export interface BookingMessageModerated {
+  id: number;
+  bookingId: number;
+  message: string;
+  isHidden: boolean;
+  isReported: boolean;
+}
+
+export interface BookingChatFrozen {
+  bookingId: number;
+  isFrozen: boolean;
+  reason?: string | null;
 }
 
 export interface OrderInfo {
@@ -179,6 +263,21 @@ export interface WarehouseImage {
   id: number;
   url: string;
   status: 'Draft' | 'Pending' | 'Approved' | 'Rejected';
+  displayOrder: number;
+  isCover: boolean;
+}
+
+export interface WarehouseDocument {
+  id: number;
+  type: WarehouseDocumentType;
+  typeLabel: string;
+  title: string;
+  originalFileName: string;
+  url: string;
+  status: 'Draft' | 'Pending' | 'Approved' | 'Rejected';
+  expiresOn: string | null;
+  uploadedAt: string;
+  isExpired: boolean;
 }
 
 export interface Review {
@@ -187,11 +286,17 @@ export interface Review {
   comment: string | null;
   reviewerName: string;
   createdAt: string;
+  ownerReply?: string | null;
+  ownerReplyAt?: string | null;
 }
 
 export interface ReviewRequest {
   rating: number;
   comment: string | null;
+}
+
+export interface OwnerReviewReplyRequest {
+  reply: string | null;
 }
 
 export interface AdminUser {

@@ -36,6 +36,13 @@ public class BookingDto
     public DateTime CreatedAt { get; set; }
     public bool CanReview { get; set; }
     public int? ReviewRating { get; set; }
+    public string? ReviewComment { get; set; }
+    public DateTime? ReviewCreatedAt { get; set; }
+    public string? ReviewOwnerReply { get; set; }
+    public DateTime? ReviewOwnerReplyAt { get; set; }
+    public int UnreadMessageCount { get; set; }
+    public bool ChatFrozen { get; set; }
+    public string? ChatFreezeReason { get; set; }
 }
 
 public class UnavailableRange

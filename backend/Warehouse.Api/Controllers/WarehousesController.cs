@@ -30,6 +30,7 @@ public class WarehousesController : ControllerBase
             return ValidationProblem(ModelState);
         }
 
+        var now = DateTime.UtcNow;
         var query = _db.WarehouseListings
             .AsNoTracking()
             .Where(w => w.Status == ListingStatus.Approved);
@@ -49,7 +50,6 @@ public class WarehousesController : ControllerBase
         if (q.AvailableOn.HasValue)
         {
             var day = q.AvailableOn.Value;
-            var now = DateTime.UtcNow;
 
             query = query.Where(w =>
                 !w.Bookings.Any(b =>
@@ -69,10 +69,22 @@ public class WarehousesController : ControllerBase
 
         query = q.Sort switch
         {
-            "priceAsc" => query.OrderBy(w => w.PricePerMonth).ThenBy(w => w.Id),
-            "priceDesc" => query.OrderByDescending(w => w.PricePerMonth).ThenBy(w => w.Id),
-            "sizeDesc" => query.OrderByDescending(w => w.SizeSqFt).ThenBy(w => w.Id),
-            _ => query.OrderByDescending(w => w.CreatedAt).ThenBy(w => w.Id)
+            "priceAsc" => query
+                .OrderByDescending(w => w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now))
+                .ThenBy(w => w.PricePerMonth)
+                .ThenBy(w => w.Id),
+            "priceDesc" => query
+                .OrderByDescending(w => w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now))
+                .ThenByDescending(w => w.PricePerMonth)
+                .ThenBy(w => w.Id),
+            "sizeDesc" => query
+                .OrderByDescending(w => w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now))
+                .ThenByDescending(w => w.SizeSqFt)
+                .ThenBy(w => w.Id),
+            _ => query
+                .OrderByDescending(w => w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now))
+                .ThenByDescending(w => w.CreatedAt)
+                .ThenBy(w => w.Id)
         };
 
         if (q.RadiusKm.HasValue)
@@ -80,7 +92,7 @@ public class WarehousesController : ControllerBase
 
         var total = await query.CountAsync();
 
-        var items = await ToPublicDto(query)
+        var items = await ToPublicDto(query, now)
             .Skip((q.Page - 1) * q.PageSize)
             .Take(q.PageSize)
             .ToListAsync();
@@ -98,6 +110,7 @@ public class WarehousesController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<PublicWarehouseDto>> GetOne(int id)
     {
+        var now = DateTime.UtcNow;
         var dto = await _db.WarehouseListings
             .AsNoTracking()
             .Where(w => w.Id == id && w.Status == ListingStatus.Approved)
@@ -117,7 +130,21 @@ public class WarehousesController : ControllerBase
                 OwnerName = w.Owner.Name,
                 AverageRating = w.Reviews.Average(r => (double?)r.Rating),
                 ReviewCount = w.Reviews.Count,
-                ImageUrls = w.Images.Where(i => i.Status == ImageStatus.Approved).Select(i => i.Url).ToList()
+                IsFeatured = w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now),
+                FeaturedUntil = w.FeaturedUntil,
+                ImageUrls = w.Images
+                    .Where(i => i.Status == ImageStatus.Approved)
+                    .OrderByDescending(i => i.IsCover)
+                    .ThenBy(i => i.DisplayOrder)
+                    .ThenBy(i => i.Id)
+                    .Select(i => i.Url)
+                    .ToList(),
+                VerifiedDocumentTypes = w.Documents
+                    .Where(d => d.Status == WarehouseDocumentStatus.Approved
+                        && (d.ExpiresOn == null || d.ExpiresOn >= DateOnly.FromDateTime(DateTime.UtcNow)))
+                    .Select(d => d.Type)
+                    .Distinct()
+                    .ToList()
             })
             .FirstOrDefaultAsync();
 
@@ -174,7 +201,16 @@ public class WarehousesController : ControllerBase
             .Where(r => r.WarehouseListingId == id)
             .OrderByDescending(r => r.CreatedAt)
             .Take(50)
-            .Select(r => new { r.Id, r.Rating, r.Comment, r.CreatedAt, ReviewerName = r.Renter.Name })
+            .Select(r => new
+            {
+                r.Id,
+                r.Rating,
+                r.Comment,
+                r.CreatedAt,
+                r.OwnerReply,
+                r.OwnerReplyAt,
+                ReviewerName = r.Renter.Name
+            })
             .ToListAsync();
 
         return Ok(rows.Select(r => new ReviewDto
@@ -183,7 +219,9 @@ public class WarehousesController : ControllerBase
             Rating = r.Rating,
             Comment = r.Comment,
             CreatedAt = r.CreatedAt,
-            ReviewerName = ShortName(r.ReviewerName)
+            ReviewerName = ShortName(r.ReviewerName),
+            OwnerReply = r.OwnerReply,
+            OwnerReplyAt = r.OwnerReplyAt
         }).ToList());
     }
 
@@ -199,7 +237,7 @@ public class WarehousesController : ControllerBase
     private static string EscapeLike(string s) =>
         s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
-    private static IQueryable<PublicWarehouseDto> ToPublicDto(IQueryable<WarehouseListing> query) =>
+    private static IQueryable<PublicWarehouseDto> ToPublicDto(IQueryable<WarehouseListing> query, DateTime now) =>
         query.Select(w => new PublicWarehouseDto
         {
             Id = w.Id,
@@ -216,7 +254,21 @@ public class WarehousesController : ControllerBase
             OwnerName = w.Owner.Name,
             AverageRating = w.Reviews.Average(r => (double?)r.Rating),
             ReviewCount = w.Reviews.Count,
-            ImageUrls = w.Images.Where(i => i.Status == ImageStatus.Approved).Select(i => i.Url).ToList()
+            IsFeatured = w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > now),
+            FeaturedUntil = w.FeaturedUntil,
+            ImageUrls = w.Images
+                .Where(i => i.Status == ImageStatus.Approved)
+                .OrderByDescending(i => i.IsCover)
+                .ThenBy(i => i.DisplayOrder)
+                .ThenBy(i => i.Id)
+                .Select(i => i.Url)
+                .ToList(),
+            VerifiedDocumentTypes = w.Documents
+                .Where(d => d.Status == WarehouseDocumentStatus.Approved
+                    && (d.ExpiresOn == null || d.ExpiresOn >= DateOnly.FromDateTime(DateTime.UtcNow)))
+                .Select(d => d.Type)
+                .Distinct()
+                .ToList()
         });
 
     private static IEnumerable<string> SplitTerms(string? text) =>
@@ -234,7 +286,9 @@ public class WarehousesController : ControllerBase
         var longitude = q.Longitude!.Value;
         var radiusKm = q.RadiusKm!.Value;
 
-        var matches = (await ToPublicDto(query.Where(w => w.Latitude.HasValue && w.Longitude.HasValue))
+        var matches = (await ToPublicDto(
+                    query.Where(w => w.Latitude.HasValue && w.Longitude.HasValue),
+                    DateTime.UtcNow)
                 .ToListAsync())
             .Where(w => DistanceKm(latitude, longitude, w.Latitude!.Value, w.Longitude!.Value) <= radiusKm)
             .ToList();

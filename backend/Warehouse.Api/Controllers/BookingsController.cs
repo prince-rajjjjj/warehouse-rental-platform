@@ -42,9 +42,10 @@ public class BookingsController : ControllerBase
                 .ThenInclude(w => w.Owner)
             .Include(b => b.Review)
             .Include(b => b.Renter)
+            .Include(b => b.Messages)
             .FirstAsync(b => b.Id == result.Booking.Id);
 
-        return CreatedAtAction(nameof(GetOne), new { id = booking.Id }, ToDto(booking));
+        return CreatedAtAction(nameof(GetOne), new { id = booking.Id }, ToDto(booking, CurrentUserId));
     }
 
     [HttpGet("my")]
@@ -59,11 +60,12 @@ public class BookingsController : ControllerBase
                 .ThenInclude(w => w.Owner)
             .Include(b => b.Review)
             .Include(b => b.Renter)
+            .Include(b => b.Messages)
             .Where(b => b.RenterId == CurrentUserId)
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync();
 
-        return Ok(items.Select(ToDto).ToList());
+        return Ok(items.Select(b => ToDto(b, CurrentUserId)).ToList());
     }
 
     [HttpGet("/owner/bookings")]
@@ -78,11 +80,12 @@ public class BookingsController : ControllerBase
                 .ThenInclude(w => w.Owner)
             .Include(b => b.Review)
             .Include(b => b.Renter)
+            .Include(b => b.Messages)
             .Where(b => b.WarehouseListing.OwnerId == CurrentUserId)
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync();
 
-        return Ok(items.Select(ToDto).ToList());
+        return Ok(items.Select(b => ToDto(b, CurrentUserId)).ToList());
     }
 
     [HttpGet("{id:int}")]
@@ -96,6 +99,7 @@ public class BookingsController : ControllerBase
                 .ThenInclude(w => w.Owner)
             .Include(x => x.Review)
             .Include(x => x.Renter)
+            .Include(x => x.Messages)
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (b is null) return NotFound();
@@ -105,7 +109,7 @@ public class BookingsController : ControllerBase
                       || User.IsInRole("Admin");
 
         // Same answer as "doesn't exist", so ids can't be probed.
-        return allowed ? Ok(ToDto(b)) : NotFound();
+        return allowed ? Ok(ToDto(b, CurrentUserId)) : NotFound();
     }
 
     [HttpPost("{id:int}/cancel")]
@@ -168,7 +172,27 @@ public class BookingsController : ControllerBase
         return NoContent();
     }
 
-    private static BookingDto ToDto(Booking b)
+    [HttpPut("{id:int}/review/reply")]
+    [Authorize(Roles = "Owner")]
+    public async Task<IActionResult> ReplyToReview(int id, OwnerReviewReplyRequest req)
+    {
+        var review = await _db.Reviews
+            .Include(r => r.Booking)
+                .ThenInclude(b => b.WarehouseListing)
+            .FirstOrDefaultAsync(r => r.BookingId == id);
+
+        if (review is null) return NotFound();
+        if (review.Booking.WarehouseListing.OwnerId != CurrentUserId) return NotFound();
+
+        var reply = string.IsNullOrWhiteSpace(req.Reply) ? null : req.Reply.Trim();
+        review.OwnerReply = reply;
+        review.OwnerReplyAt = reply is null ? null : DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    private static BookingDto ToDto(Booking b, int currentUserId)
     {
         var paid = b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed;
         var expired = b.Status == BookingStatus.PendingPayment
@@ -192,13 +216,20 @@ public class BookingsController : ControllerBase
                 && b.StartDate <= DateOnly.FromDateTime(DateTime.UtcNow)
                 && b.Review is null,
             ReviewRating = b.Review?.Rating,
+            ReviewComment = b.Review?.Comment,
+            ReviewCreatedAt = b.Review?.CreatedAt,
+            ReviewOwnerReply = b.Review?.OwnerReply,
+            ReviewOwnerReplyAt = b.Review?.OwnerReplyAt,
             StartDate = b.StartDate,
             EndDate = b.EndDate,
             Days = BookingRules.Days(b.StartDate, b.EndDate),
             TotalAmount = b.TotalAmount,
             Status = expired ? "Expired" : b.Status.ToString(),
             HoldExpiresAt = b.HoldExpiresAt,
-            CreatedAt = b.CreatedAt
+            CreatedAt = b.CreatedAt,
+            UnreadMessageCount = b.Messages.Count(m => m.SenderId != currentUserId && m.ReadAt is null),
+            ChatFrozen = b.IsChatFrozen,
+            ChatFreezeReason = b.ChatFreezeReason
         };
     }
 }

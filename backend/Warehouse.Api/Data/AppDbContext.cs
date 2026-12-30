@@ -10,10 +10,12 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<WarehouseListing> WarehouseListings => Set<WarehouseListing>();
     public DbSet<WarehouseImage> WarehouseImages => Set<WarehouseImage>();
+    public DbSet<WarehouseDocument> WarehouseDocuments => Set<WarehouseDocument>();
     public DbSet<BlockedDate> BlockedDates => Set<BlockedDate>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<BookingMessage> BookingMessages => Set<BookingMessage>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AuthEmailToken> AuthEmailTokens => Set<AuthEmailToken>();
     public DbSet<SavedWarehouse> SavedWarehouses => Set<SavedWarehouse>();
@@ -36,6 +38,7 @@ public class AppDbContext : DbContext
             e.Property(w => w.Type).HasConversion<string>().HasMaxLength(20);
             e.Property(w => w.Status).HasConversion<string>().HasMaxLength(20);
             e.HasIndex(w => new { w.City, w.Status });
+            e.HasIndex(w => new { w.Status, w.IsFeatured, w.FeaturedUntil });
 
             e.HasOne(w => w.Owner)
              .WithMany(u => u.Warehouses)
@@ -47,10 +50,26 @@ public class AppDbContext : DbContext
         {
             e.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
             e.HasIndex(i => new { i.WarehouseListingId, i.Status });
+            e.HasIndex(i => new { i.WarehouseListingId, i.DisplayOrder });
 
             e.HasOne(i => i.WarehouseListing)
              .WithMany(w => w.Images)
              .HasForeignKey(i => i.WarehouseListingId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<WarehouseDocument>(e =>
+        {
+            e.Property(d => d.Type).HasConversion<string>().HasMaxLength(40);
+            e.Property(d => d.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(d => d.Title).HasMaxLength(160);
+            e.Property(d => d.OriginalFileName).HasMaxLength(260);
+            e.HasIndex(d => new { d.WarehouseListingId, d.Status });
+            e.HasIndex(d => new { d.WarehouseListingId, d.Type });
+
+            e.HasOne(d => d.WarehouseListing)
+             .WithMany(w => w.Documents)
+             .HasForeignKey(d => d.WarehouseListingId)
              .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -66,6 +85,7 @@ public class AppDbContext : DbContext
         {
             e.Property(x => x.TotalAmount).HasPrecision(12, 2);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ChatFreezeReason).HasMaxLength(500);
             e.HasIndex(x => new { x.WarehouseListingId, x.StartDate, x.EndDate });
 
             e.HasOne(x => x.WarehouseListing)
@@ -76,6 +96,11 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.Renter)
              .WithMany(u => u.Bookings)
              .HasForeignKey(x => x.RenterId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.ChatFrozenBy)
+             .WithMany()
+             .HasForeignKey(x => x.ChatFrozenById)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -89,8 +114,44 @@ public class AppDbContext : DbContext
              .OnDelete(DeleteBehavior.Restrict);
         });
 
+        b.Entity<BookingMessage>(e =>
+        {
+            e.Property(m => m.Message).HasMaxLength(2000);
+            e.Property(m => m.ReportReason).HasMaxLength(500);
+            e.Property(m => m.ModerationNote).HasMaxLength(500);
+            e.HasIndex(m => new { m.BookingId, m.CreatedAt });
+            e.HasIndex(m => new { m.BookingId, m.SenderId, m.ReadAt });
+            e.HasIndex(m => new { m.IsReported, m.ReviewedAt });
+
+            e.HasOne(m => m.Booking)
+             .WithMany(bk => bk.Messages)
+             .HasForeignKey(m => m.BookingId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(m => m.Sender)
+             .WithMany()
+             .HasForeignKey(m => m.SenderId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(m => m.ReportedBy)
+             .WithMany()
+             .HasForeignKey(m => m.ReportedById)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(m => m.HiddenBy)
+             .WithMany()
+             .HasForeignKey(m => m.HiddenById)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(m => m.ReviewedBy)
+             .WithMany()
+             .HasForeignKey(m => m.ReviewedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
         b.Entity<Review>(e =>
         {
+            e.Property(r => r.OwnerReply).HasMaxLength(1000);
             e.HasIndex(r => r.BookingId).IsUnique();   // one review per booking
 
             e.HasOne(r => r.Booking)

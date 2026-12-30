@@ -125,6 +125,12 @@ import { Booking } from '@shared/models';
 
             <section class="section total-section">
               <div>
+                @if (b.discountAmount > 0) {
+                  <span>Subtotal {{ b.grossAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+                  <span>
+                    {{ b.couponCode }} discount -{{ b.discountAmount | currency: 'INR' : 'symbol' : '1.0-0' }}
+                  </span>
+                }
                 <span>Total paid</span>
                 <strong>{{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
               </div>

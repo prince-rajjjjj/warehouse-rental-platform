@@ -140,6 +140,27 @@ export interface CreateBookingRequest {
   warehouseId: number;
   startDate: string;
   endDate: string;
+  couponCode?: string | null;
+}
+
+export interface CouponPreviewRequest {
+  warehouseId: number;
+  startDate: string;
+  endDate: string;
+  couponCode: string;
+}
+
+export interface CouponPreview {
+  couponCode: string;
+  discountType: 'Percentage' | 'FixedAmount' | string;
+  value: number;
+  grossAmount: number;
+  platformFeeAmount: number;
+  discountAmount: number;
+  totalAmount: number;
+  ownerPayoutAmount: number;
+  platformNetAmount: number;
+  message: string;
 }
 
 export interface Booking {
@@ -151,6 +172,12 @@ export interface Booking {
   startDate: string;
   endDate: string;
   days: number;
+  grossAmount: number;
+  platformFeeAmount: number;
+  discountAmount: number;
+  ownerPayoutAmount: number;
+  platformNetAmount: number;
+  couponCode?: string | null;
   totalAmount: number;
   status: string;
   holdExpiresAt: string | null;
@@ -318,6 +345,38 @@ export interface AdminStats {
   totalBookings: number;
   confirmedBookings: number;
   confirmedAmount: number;
+}
+
+export type CouponDiscountType = 'Percentage' | 'FixedAmount';
+
+export interface AdminCoupon {
+  id: number;
+  code: string;
+  description?: string | null;
+  discountType: CouponDiscountType;
+  value: number;
+  minBookingAmount?: number | null;
+  maxUses?: number | null;
+  maxUsesPerUser?: number | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  isActive: boolean;
+  usedCount: number;
+  discountGiven: number;
+  createdAt: string;
+}
+
+export interface AdminCouponRequest {
+  code: string;
+  description?: string | null;
+  discountType: CouponDiscountType;
+  value: number;
+  minBookingAmount?: number | null;
+  maxUses?: number | null;
+  maxUsesPerUser?: number | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  isActive: boolean;
 }
 
 export interface BlockedDate {

@@ -9,7 +9,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { BookingService } from '@features/bookings/booking.service';
 import { WarehouseService } from '@features/warehouses/warehouse.service';
-import { UnavailableRange } from '@shared/models';
+import { CouponPreview, UnavailableRange } from '@shared/models';
 import { AppDateAdapter, APP_DATE_FORMATS } from '@shared/date/date-adapter';
 import { daysBetween, toIsoDate } from '@shared/utils/date-utils';
 import { extractError } from '@core/http/http-error';
@@ -76,9 +76,36 @@ const MAX_DAYS = 365;
     </div>
 
     @if (days() > 0 && range.valid) {
+      <div class="coupon">
+        <mat-form-field appearance="outline" class="coupon-field" subscriptSizing="dynamic">
+          <mat-label>Coupon code</mat-label>
+          <input matInput [formControl]="couponCode" placeholder="GODOWN10" />
+        </mat-form-field>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="couponApplying() || !couponCode.value?.trim()"
+          (click)="applyCoupon()"
+        >
+          {{ couponApplying() ? 'Applying...' : appliedCoupon() ? 'Update' : 'Apply' }}
+        </button>
+      </div>
+      @if (couponMessage()) {
+        <p class="coupon-message" [class.error]="couponError()">{{ couponMessage() }}</p>
+      }
       <div class="summary">
         <div>{{ days() }} days</div>
-        <div class="total">{{ total() | currency: 'INR' : 'symbol' : '1.0-0' }}</div>
+        <div class="line">
+          <span>Subtotal</span>
+          <strong>{{ grossTotal() | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+        </div>
+        @if (appliedCoupon(); as coupon) {
+          <div class="line discount">
+            <span>{{ coupon.couponCode }} discount</span>
+            <strong>-{{ coupon.discountAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+          </div>
+        }
+        <div class="total">{{ payableTotal() | currency: 'INR' : 'symbol' : '1.0-0' }}</div>
         <div class="note">Final price is confirmed by the server.</div>
       </div>
     }
@@ -101,6 +128,34 @@ const MAX_DAYS = 365;
     }
     .summary {
       margin: 8px 0 16px;
+      display: grid;
+      gap: 6px;
+    }
+    .coupon {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: start;
+      margin: 10px 0 8px;
+    }
+    .coupon-field {
+      width: 100%;
+    }
+    .line {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--gh-text-muted);
+      font-size: 13px;
+    }
+    .line strong {
+      color: var(--gh-text);
+      white-space: nowrap;
+    }
+    .line.discount,
+    .line.discount strong,
+    .coupon-message {
+      color: var(--gh-accent);
     }
     .total {
       font-size: 22px;
@@ -114,6 +169,16 @@ const MAX_DAYS = 365;
     .error {
       color: var(--gh-error);
       margin: 8px 0;
+    }
+    .coupon-message {
+      margin: 0 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    @media (max-width: 560px) {
+      .coupon {
+        grid-template-columns: 1fr;
+      }
     }
   `,
 })
@@ -130,14 +195,25 @@ export class BookingPanel implements OnInit {
   unavailable = signal<UnavailableRange[]>([]);
   loading = signal(false);
   error = signal<string | null>(null);
+  couponApplying = signal(false);
+  appliedCoupon = signal<CouponPreview | null>(null);
+  couponMessage = signal<string | null>(null);
+  couponError = signal(false);
 
   range = new FormGroup({
     start: new FormControl<Date | null>(null),
     end: new FormControl<Date | null>(null),
   });
+  couponCode = new FormControl<string>('');
 
   ngOnInit(): void {
     this.loadAvailability();
+    this.range.valueChanges.subscribe(() => this.clearCoupon());
+    this.couponCode.valueChanges.subscribe(() => {
+      this.appliedCoupon.set(null);
+      this.couponMessage.set(null);
+      this.couponError.set(false);
+    });
   }
 
   // Start day: greyed out if it falls inside a booked period.
@@ -182,8 +258,45 @@ export class BookingPanel implements OnInit {
     return start && end ? daysBetween(start, end) : 0;
   }
 
-  total(): number {
+  grossTotal(): number {
     return Math.round(((this.pricePerMonth() * this.days()) / 30) * 100) / 100;
+  }
+
+  payableTotal(): number {
+    return this.appliedCoupon()?.totalAmount ?? this.grossTotal();
+  }
+
+  applyCoupon(): void {
+    const { start, end } = this.range.value;
+    const code = this.couponCode.value?.trim();
+    if (!start || !end || !code || this.problem() || this.range.invalid) return;
+
+    this.couponApplying.set(true);
+    this.couponMessage.set(null);
+    this.couponError.set(false);
+
+    this.bookings
+      .previewCoupon({
+        warehouseId: this.warehouseId(),
+        startDate: toIsoDate(start),
+        endDate: toIsoDate(end),
+        couponCode: code,
+      })
+      .subscribe({
+        next: (quote) => {
+          this.appliedCoupon.set(quote);
+          this.couponCode.setValue(quote.couponCode, { emitEvent: false });
+          this.couponMessage.set(quote.message);
+          this.couponError.set(false);
+          this.couponApplying.set(false);
+        },
+        error: (e) => {
+          this.appliedCoupon.set(null);
+          this.couponMessage.set(extractError(e));
+          this.couponError.set(true);
+          this.couponApplying.set(false);
+        },
+      });
   }
 
   // Problems the fields can't show on their own.
@@ -203,7 +316,7 @@ export class BookingPanel implements OnInit {
 
   canReserve(): boolean {
     const { start, end } = this.range.value;
-    return !!start && !!end && this.range.valid && !this.problem() && !this.loading();
+    return !!start && !!end && this.range.valid && !this.problem() && !this.loading() && !this.couponApplying();
   }
 
   reserve(): void {
@@ -218,6 +331,7 @@ export class BookingPanel implements OnInit {
         warehouseId: this.warehouseId(),
         startDate: toIsoDate(start),
         endDate: toIsoDate(end),
+        couponCode: this.appliedCoupon()?.couponCode ?? null,
       })
       .subscribe({
         next: () => this.router.navigateByUrl('/bookings'),
@@ -234,5 +348,12 @@ export class BookingPanel implements OnInit {
       next: (r) => this.unavailable.set(r),
       error: () => this.unavailable.set([]),
     });
+  }
+
+  private clearCoupon(): void {
+    if (!this.appliedCoupon() && !this.couponMessage()) return;
+    this.appliedCoupon.set(null);
+    this.couponMessage.set(null);
+    this.couponError.set(false);
   }
 }

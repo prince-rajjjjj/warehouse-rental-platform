@@ -18,10 +18,10 @@ Angular web app for the GodownHub warehouse rental marketplace.
 - Home and featured warehouses
 - Warehouse search with list/map view
 - Warehouse details with gallery, verified document badges, availability calendar, reviews and owner replies
-- Renter bookings, saved warehouses, payment and receipts
+- Renter bookings, coupon preview/apply, saved warehouses, payment and receipts
 - Booking chat with typing indicators, unread counts, delivered/read state, reporting and admin freeze support
 - Owner dashboard, warehouse form, image reorder/cover selection, document upload, bookings and availability
-- Admin listing review, document review, featured listings, users, stats/charts and chat moderation
+- Admin listing review, document review, featured listings, coupon management, users, stats/charts and chat moderation
 
 ## Local Development
 

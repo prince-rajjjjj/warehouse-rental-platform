@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '@env/environment';
 import {
   AdminChatReport,
+  AdminCoupon,
+  AdminCouponRequest,
   AdminUser,
   AdminStats,
   AdminWarehouse,
@@ -89,5 +91,21 @@ export class AdminService {
 
   getStats() {
     return this.http.get<AdminStats>(`${this.baseUrl}/stats`);
+  }
+
+  getCoupons() {
+    return this.http.get<AdminCoupon[]>(`${this.baseUrl}/coupons`);
+  }
+
+  createCoupon(body: AdminCouponRequest) {
+    return this.http.post<AdminCoupon>(`${this.baseUrl}/coupons`, body);
+  }
+
+  updateCoupon(id: number, body: AdminCouponRequest) {
+    return this.http.put<AdminCoupon>(`${this.baseUrl}/coupons/${id}`, body);
+  }
+
+  setCouponActive(id: number, isActive: boolean) {
+    return this.http.put<void>(`${this.baseUrl}/coupons/${id}/active`, { isActive });
   }
 }

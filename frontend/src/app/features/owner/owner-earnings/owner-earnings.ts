@@ -123,7 +123,7 @@ interface WarehouseEarning {
                         </p>
                       </div>
                       <div class="amount">
-                        <strong>{{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+                        <strong>{{ payout(b) | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
                         <span>{{ b.status }}</span>
                         <a [routerLink]="['/bookings', b.id, 'receipt']">Receipt</a>
                       </div>
@@ -283,11 +283,11 @@ export class OwnerEarnings {
   error = signal<string | null>(null);
 
   paidBookings = computed(() => this.bookings().filter((b) => this.paidStatuses.has(b.status)));
-  totalEarnings = computed(() => this.paidBookings().reduce((sum, b) => sum + b.totalAmount, 0));
+  totalEarnings = computed(() => this.paidBookings().reduce((sum, b) => sum + this.payout(b), 0));
   pendingAmount = computed(() =>
     this.bookings()
       .filter((b) => b.status === 'PendingPayment')
-      .reduce((sum, b) => sum + b.totalAmount, 0),
+      .reduce((sum, b) => sum + this.payout(b), 0),
   );
   thisMonthEarnings = computed(() => {
     const now = new Date();
@@ -296,7 +296,7 @@ export class OwnerEarnings {
         const created = new Date(b.createdAt);
         return created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear();
       })
-      .reduce((sum, b) => sum + b.totalAmount, 0);
+      .reduce((sum, b) => sum + this.payout(b), 0);
   });
   warehouseBreakdown = computed(() => {
     const map = new Map<number, WarehouseEarning>();
@@ -309,14 +309,14 @@ export class OwnerEarnings {
           title: booking.warehouseTitle,
           city: booking.warehouseCity,
           bookings: 1,
-          revenue: booking.totalAmount,
+          revenue: this.payout(booking),
           latestBookingAt: booking.createdAt,
         });
         continue;
       }
 
       current.bookings += 1;
-      current.revenue += booking.totalAmount;
+      current.revenue += this.payout(booking);
       if (new Date(booking.createdAt) > new Date(current.latestBookingAt)) {
         current.latestBookingAt = booking.createdAt;
       }
@@ -332,6 +332,10 @@ export class OwnerEarnings {
 
   constructor() {
     this.load();
+  }
+
+  payout(b: Booking): number {
+    return b.ownerPayoutAmount || b.totalAmount;
   }
 
   load(): void {

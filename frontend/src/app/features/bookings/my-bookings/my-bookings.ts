@@ -44,6 +44,11 @@ import { extractError } from '@core/http/http-error';
                 </p>
                 <p>{{ b.startDate }} to {{ b.endDate }} ({{ b.days }} days)</p>
                 <p class="total">{{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</p>
+                @if (b.discountAmount > 0) {
+                  <p class="discount">
+                    {{ b.couponCode }} saved {{ b.discountAmount | currency: 'INR' : 'symbol' : '1.0-0' }}
+                  </p>
+                }
                 @if (b.status === 'PendingPayment' && b.holdExpiresAt) {
                   <p class="muted">Dates held until {{ b.holdExpiresAt | date: 'shortTime' }}</p>
                 }
@@ -121,6 +126,10 @@ import { extractError } from '@core/http/http-error';
     }
     .muted {
       color: var(--gh-text-muted);
+    }
+    .discount {
+      color: var(--gh-accent);
+      font-weight: 700;
     }
     .error {
       color: var(--gh-error);

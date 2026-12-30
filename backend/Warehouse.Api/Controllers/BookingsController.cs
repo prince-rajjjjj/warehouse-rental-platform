@@ -31,7 +31,12 @@ public class BookingsController : ControllerBase
     [Authorize(Roles = "Renter")]
     public async Task<ActionResult<BookingDto>> Create(CreateBookingRequest req)
     {
-        var result = await _bookings.CreateAsync(CurrentUserId, req.WarehouseId, req.StartDate, req.EndDate);
+        var result = await _bookings.CreateAsync(
+            CurrentUserId,
+            req.WarehouseId,
+            req.StartDate,
+            req.EndDate,
+            req.CouponCode);
 
         if (result.Booking is null)
             return StatusCode(result.StatusCode, new { message = result.Error });
@@ -46,6 +51,22 @@ public class BookingsController : ControllerBase
             .FirstAsync(b => b.Id == result.Booking.Id);
 
         return CreatedAtAction(nameof(GetOne), new { id = booking.Id }, ToDto(booking, CurrentUserId));
+    }
+
+    [HttpPost("coupon-preview")]
+    [Authorize(Roles = "Renter")]
+    public async Task<ActionResult<CouponPreviewDto>> PreviewCoupon(CouponPreviewRequest req)
+    {
+        var quote = await _bookings.PreviewCouponAsync(
+            CurrentUserId,
+            req.WarehouseId,
+            req.StartDate,
+            req.EndDate,
+            req.CouponCode);
+
+        return quote is null
+            ? BadRequest(new { message = "This coupon can't be applied to these dates." })
+            : Ok(quote);
     }
 
     [HttpGet("my")]
@@ -199,6 +220,11 @@ public class BookingsController : ControllerBase
                       && b.HoldExpiresAt is not null
                       && b.HoldExpiresAt <= DateTime.UtcNow;
 
+        var gross = b.GrossAmount > 0 ? b.GrossAmount : b.TotalAmount;
+        var platformFee = b.PlatformFeeAmount > 0 ? b.PlatformFeeAmount : Math.Round(gross * BookingService.PlatformCommissionRate, 2, MidpointRounding.AwayFromZero);
+        var ownerPayout = b.OwnerPayoutAmount > 0 ? b.OwnerPayoutAmount : Math.Round(gross - platformFee, 2, MidpointRounding.AwayFromZero);
+        var platformNet = b.PlatformNetAmount > 0 ? b.PlatformNetAmount : Math.Round(platformFee - b.DiscountAmount, 2, MidpointRounding.AwayFromZero);
+
         return new BookingDto
         {
             Id = b.Id,
@@ -223,6 +249,12 @@ public class BookingsController : ControllerBase
             StartDate = b.StartDate,
             EndDate = b.EndDate,
             Days = BookingRules.Days(b.StartDate, b.EndDate),
+            GrossAmount = gross,
+            PlatformFeeAmount = platformFee,
+            DiscountAmount = b.DiscountAmount,
+            OwnerPayoutAmount = ownerPayout,
+            PlatformNetAmount = platformNet,
+            CouponCode = b.CouponCode,
             TotalAmount = b.TotalAmount,
             Status = expired ? "Expired" : b.Status.ToString(),
             HoldExpiresAt = b.HoldExpiresAt,

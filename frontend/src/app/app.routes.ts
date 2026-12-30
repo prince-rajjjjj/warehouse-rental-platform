@@ -134,5 +134,11 @@ export const routes: Routes = [
       ),
     canActivate: [authGuard, roleGuard('Admin')],
   },
+  {
+    path: 'admin/coupons',
+    loadComponent: () =>
+      import('@features/admin/admin-coupons/admin-coupons').then((m) => m.AdminCoupons),
+    canActivate: [authGuard, roleGuard('Admin')],
+  },
   { path: '**', redirectTo: '' },
 ];

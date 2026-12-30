@@ -10,7 +10,15 @@ public class Booking
 
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+    public decimal GrossAmount { get; set; }
+    public decimal PlatformFeeAmount { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal OwnerPayoutAmount { get; set; }
+    public decimal PlatformNetAmount { get; set; }
     public decimal TotalAmount { get; set; }
+    public int? CouponId { get; set; }
+    public Coupon? Coupon { get; set; }
+    public string? CouponCode { get; set; }
     public BookingStatus Status { get; set; } = BookingStatus.PendingPayment;
     public DateTime? HoldExpiresAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

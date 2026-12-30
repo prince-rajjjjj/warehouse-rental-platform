@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<BlockedDate> BlockedDates => Set<BlockedDate>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<BookingMessage> BookingMessages => Set<BookingMessage>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -83,9 +84,16 @@ public class AppDbContext : DbContext
 
         b.Entity<Booking>(e =>
         {
+            e.Property(x => x.GrossAmount).HasPrecision(12, 2);
+            e.Property(x => x.PlatformFeeAmount).HasPrecision(12, 2);
+            e.Property(x => x.DiscountAmount).HasPrecision(12, 2);
+            e.Property(x => x.OwnerPayoutAmount).HasPrecision(12, 2);
+            e.Property(x => x.PlatformNetAmount).HasPrecision(12, 2);
             e.Property(x => x.TotalAmount).HasPrecision(12, 2);
+            e.Property(x => x.CouponCode).HasMaxLength(40);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.ChatFreezeReason).HasMaxLength(500);
+            e.HasIndex(x => x.CouponId);
             e.HasIndex(x => new { x.WarehouseListingId, x.StartDate, x.EndDate });
 
             e.HasOne(x => x.WarehouseListing)
@@ -102,6 +110,22 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(x => x.ChatFrozenById)
              .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.Coupon)
+             .WithMany(c => c.Bookings)
+             .HasForeignKey(x => x.CouponId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Coupon>(e =>
+        {
+            e.Property(c => c.Code).HasMaxLength(40);
+            e.Property(c => c.Description).HasMaxLength(240);
+            e.Property(c => c.DiscountType).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.Value).HasPrecision(12, 2);
+            e.Property(c => c.MinBookingAmount).HasPrecision(12, 2);
+            e.HasIndex(c => c.Code).IsUnique();
+            e.HasIndex(c => new { c.IsActive, c.ValidUntil });
         });
 
         b.Entity<Payment>(e =>

@@ -12,6 +12,38 @@ public class CreateBookingRequest
     public DateOnly StartDate { get; set; }
 
     public DateOnly EndDate { get; set; }
+
+    [MaxLength(40)]
+    public string? CouponCode { get; set; }
+}
+
+[DateRange(nameof(StartDate), nameof(EndDate), ErrorMessage = "End date must be after start date.")]
+public class CouponPreviewRequest
+{
+    [Range(1, int.MaxValue)]
+    public int WarehouseId { get; set; }
+
+    public DateOnly StartDate { get; set; }
+
+    public DateOnly EndDate { get; set; }
+
+    [Required]
+    [MaxLength(40)]
+    public string CouponCode { get; set; } = string.Empty;
+}
+
+public class CouponPreviewDto
+{
+    public string CouponCode { get; set; } = string.Empty;
+    public string DiscountType { get; set; } = string.Empty;
+    public decimal Value { get; set; }
+    public decimal GrossAmount { get; set; }
+    public decimal PlatformFeeAmount { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+    public decimal OwnerPayoutAmount { get; set; }
+    public decimal PlatformNetAmount { get; set; }
+    public string Message { get; set; } = string.Empty;
 }
 
 public class BookingDto
@@ -30,6 +62,12 @@ public class BookingDto
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public int Days { get; set; }
+    public decimal GrossAmount { get; set; }
+    public decimal PlatformFeeAmount { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal OwnerPayoutAmount { get; set; }
+    public decimal PlatformNetAmount { get; set; }
+    public string? CouponCode { get; set; }
     public decimal TotalAmount { get; set; }
     public string Status { get; set; } = string.Empty;
     public DateTime? HoldExpiresAt { get; set; }

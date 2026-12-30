@@ -18,6 +18,8 @@ public enum BookingStatus
 
 public enum PaymentStatus { Created = 0, Paid = 1, Failed = 2 }
 
+public enum CouponDiscountType { Percentage = 0, FixedAmount = 1 }
+
 public enum ImageStatus { Draft = 0, Pending = 1, Approved = 2, Rejected = 3 }
 
 public enum WarehouseDocumentStatus { Draft = 0, Pending = 1, Approved = 2, Rejected = 3 }

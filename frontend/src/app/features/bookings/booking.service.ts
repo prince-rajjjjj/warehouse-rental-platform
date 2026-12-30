@@ -1,7 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '@env/environment';
-import { Booking, CreateBookingRequest, OwnerReviewReplyRequest, ReviewRequest } from '@shared/models';
+import {
+  Booking,
+  CouponPreview,
+  CouponPreviewRequest,
+  CreateBookingRequest,
+  OwnerReviewReplyRequest,
+  ReviewRequest,
+} from '@shared/models';
 
 @Injectable({ providedIn: 'root' })
 export class BookingService {
@@ -10,6 +17,10 @@ export class BookingService {
 
   create(body: CreateBookingRequest) {
     return this.http.post<Booking>(this.baseUrl, body);
+  }
+
+  previewCoupon(body: CouponPreviewRequest) {
+    return this.http.post<CouponPreview>(`${this.baseUrl}/coupon-preview`, body);
   }
 
   getMine() {

@@ -16,6 +16,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 - View warehouse details, approved photos, amenities, verified document badges, availability calendar, owner display name, ratings, reviews and owner replies.
 - Save warehouses to a renter wishlist and return to them from the Saved page.
 - Reserve a date range. Dates are held for 15 minutes while payment is pending.
+- Apply admin-created platform-funded coupon codes before reserving. Discounts reduce renter payment while owner payout stays protected.
 - Pay through Razorpay checkout from the My bookings page.
 - Cancel unpaid bookings.
 - Write a star rating and optional comment after a confirmed rental has started.
@@ -30,6 +31,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 - Upload warehouse documents such as ownership proof, fire safety certificate, insurance and business registration/compliance files.
 - Block unavailable date ranges for a warehouse.
 - View bookings for owned warehouses.
+- See owner earnings based on protected owner payout, not renter-side discounted totals.
 - See renter contact details only after payment confirms the booking.
 - Chat with renters for each booking.
 - Reply publicly to renter reviews.
@@ -40,6 +42,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 - Review pending listings, pending photos and pending compliance documents.
 - Approve or reject listings, documents and individual photos, or approve/reject all pending photos for a listing.
 - Promote approved warehouses as featured listings and remove promotions.
+- Create, edit, pause and track coupons funded from platform margin.
 - Review reported booking chat messages, hide messages, mark reports reviewed, and freeze/unfreeze unsafe chats.
 - View platform stats and dashboard charts.
 - View users, filter/search users in the frontend, and block or unblock non-admin accounts.
@@ -68,6 +71,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 erDiagram
     USER ||--o{ WAREHOUSE_LISTING : owns
     USER ||--o{ BOOKING : rents
+    COUPON ||--o{ BOOKING : discounts
     USER ||--o{ SAVED_WAREHOUSE : saves
     WAREHOUSE_LISTING ||--o{ WAREHOUSE_IMAGE : has
     WAREHOUSE_LISTING ||--o{ WAREHOUSE_DOCUMENT : verifies
@@ -86,6 +90,8 @@ erDiagram
 - Minimum booking length is 7 days.
 - Maximum booking length is 365 days.
 - Booking price is calculated on the server as `monthly price * days / 30`, rounded to 2 decimals.
+- Coupons are platform-funded. The server calculates gross booking amount, platform fee, discount, owner payout and platform net.
+- Coupon discounts are capped by platform fee, so owner payout is not reduced by admin promotions.
 - Booking creation runs inside a serializable PostgreSQL transaction.
 - Confirmed bookings and active payment holds block overlapping dates.
 - Expired payment holds are ignored by availability checks and are automatically cancelled by the booking lifecycle job.
@@ -124,6 +130,7 @@ sequenceDiagram
     participant D as PostgreSQL
 
     R->>W: Choose dates on warehouse details page
+    R->>W: Optionally apply coupon
     W->>A: POST /bookings
     A->>D: Check approved listing, blocked dates and overlapping bookings
     D-->>A: Dates available
@@ -172,6 +179,23 @@ sequenceDiagram
 - Owners can reorder images and mark one approved image as the cover photo.
 - Uploaded warehouse documents start as `Pending`; approved non-expired documents show public verified badges.
 - Admins can feature approved warehouses for a chosen number of days. Active featured warehouses are boosted in search, map results and public cards.
+
+### Coupons and Protected Owner Payouts
+
+Admins can create percentage or fixed-amount coupons from the admin Coupons page. Coupons may have date windows, minimum booking amount, total use limits, per-user use limits and active/paused state.
+
+Discounts are funded from GodownHub's platform margin:
+
+```text
+GrossAmount        = owner listed booking amount
+PlatformFeeAmount  = GrossAmount * 10%
+DiscountAmount     = coupon discount capped by PlatformFeeAmount
+TotalAmount        = GrossAmount - DiscountAmount
+OwnerPayoutAmount  = GrossAmount - PlatformFeeAmount
+PlatformNetAmount  = PlatformFeeAmount - DiscountAmount
+```
+
+This means renters can pay less with a coupon while the owner payout remains based on the original booking value.
 
 ## Project Structure
 
@@ -333,6 +357,7 @@ Backend tests cover booking rules, booking creation, payment webhook handling, i
 | Public | `GET /warehouses`, `GET /warehouses/{id}`, `GET /warehouses/{id}/availability`, `GET /warehouses/{id}/reviews` |
 | Saved warehouses | `GET /saved-warehouses`, `POST /saved-warehouses/{warehouseId}`, `DELETE /saved-warehouses/{warehouseId}` |
 | Renter bookings | `POST /bookings`, `GET /bookings/my`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel`, `POST /bookings/{id}/review` |
+| Coupons | `POST /bookings/coupon-preview`, `GET /admin/coupons`, `POST /admin/coupons`, `PUT /admin/coupons/{id}`, `PUT /admin/coupons/{id}/active` |
 | Booking chat | `GET /bookings/{bookingId}/messages`, `POST /bookings/{bookingId}/messages`, `POST /bookings/{bookingId}/messages/read`, `POST /bookings/{bookingId}/messages/{messageId}/report`, SignalR hub `/hubs/booking-chat` |
 | Payments | `POST /payments/create-order`, `POST /payments/verify`, `POST /payments/webhook` |
 | Owner warehouses | `GET /owner/warehouses`, `POST /owner/warehouses`, `GET /owner/warehouses/{id}`, `PUT /owner/warehouses/{id}`, `DELETE /owner/warehouses/{id}` |
@@ -355,7 +380,6 @@ Backend tests cover booking rules, booking creation, payment webhook handling, i
 - Reviews can receive owner replies, but review editing/deletion and review moderation are not yet implemented.
 - Admin user data is loaded as one list and filtered in the frontend. Add backend paging for larger datasets.
 - Map search uses public OpenStreetMap tiles directly from the browser; production deployments should review tile provider usage policy and consider a paid tile service if traffic grows.
-- Coupons/discounts are not implemented yet. The preferred future model is platform-funded coupons capped by platform commission so owner payouts are protected.
 - Payments are test-mode only. Live payments need Razorpay account activation, live keys and production webhook handling.
 
 ## Author

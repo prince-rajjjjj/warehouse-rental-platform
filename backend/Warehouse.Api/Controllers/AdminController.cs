@@ -197,6 +197,98 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
+    [HttpGet("coupons")]
+    public async Task<ActionResult<List<AdminCouponDto>>> GetCoupons()
+    {
+        var coupons = await _db.Coupons
+            .AsNoTracking()
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new AdminCouponDto
+            {
+                Id = c.Id,
+                Code = c.Code,
+                Description = c.Description,
+                DiscountType = c.DiscountType,
+                Value = c.Value,
+                MinBookingAmount = c.MinBookingAmount,
+                MaxUses = c.MaxUses,
+                MaxUsesPerUser = c.MaxUsesPerUser,
+                ValidFrom = c.ValidFrom,
+                ValidUntil = c.ValidUntil,
+                IsActive = c.IsActive,
+                UsedCount = c.Bookings.Count(b =>
+                    b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed),
+                DiscountGiven = c.Bookings
+                    .Where(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed)
+                    .Sum(b => (decimal?)b.DiscountAmount) ?? 0m,
+                CreatedAt = c.CreatedAt
+            })
+            .ToListAsync();
+
+        return Ok(coupons);
+    }
+
+    [HttpPost("coupons")]
+    public async Task<ActionResult<AdminCouponDto>> CreateCoupon(AdminCouponRequest req)
+    {
+        var normalized = NormalizeCouponCode(req.Code);
+        if (normalized is null)
+            return BadRequest(new { message = "Coupon code is required." });
+
+        if (req.DiscountType == CouponDiscountType.Percentage && req.Value > 100)
+            return BadRequest(new { message = "Percentage discounts cannot be more than 100%." });
+
+        if (req.ValidFrom is not null && req.ValidUntil is not null && req.ValidUntil <= req.ValidFrom)
+            return BadRequest(new { message = "Coupon end date must be after the start date." });
+
+        var exists = await _db.Coupons.AnyAsync(c => c.Code == normalized);
+        if (exists) return Conflict(new { message = "A coupon with this code already exists." });
+
+        var coupon = new Coupon();
+        ApplyCouponRequest(coupon, req, normalized);
+
+        _db.Coupons.Add(coupon);
+        await _db.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetCoupons), new { id = coupon.Id }, ToCouponDto(coupon));
+    }
+
+    [HttpPut("coupons/{id:int}")]
+    public async Task<ActionResult<AdminCouponDto>> UpdateCoupon(int id, AdminCouponRequest req)
+    {
+        var normalized = NormalizeCouponCode(req.Code);
+        if (normalized is null)
+            return BadRequest(new { message = "Coupon code is required." });
+
+        if (req.DiscountType == CouponDiscountType.Percentage && req.Value > 100)
+            return BadRequest(new { message = "Percentage discounts cannot be more than 100%." });
+
+        if (req.ValidFrom is not null && req.ValidUntil is not null && req.ValidUntil <= req.ValidFrom)
+            return BadRequest(new { message = "Coupon end date must be after the start date." });
+
+        var coupon = await _db.Coupons.FirstOrDefaultAsync(c => c.Id == id);
+        if (coupon is null) return NotFound();
+
+        var exists = await _db.Coupons.AnyAsync(c => c.Id != id && c.Code == normalized);
+        if (exists) return Conflict(new { message = "A coupon with this code already exists." });
+
+        ApplyCouponRequest(coupon, req, normalized);
+        await _db.SaveChangesAsync();
+
+        return Ok(ToCouponDto(coupon));
+    }
+
+    [HttpPut("coupons/{id:int}/active")]
+    public async Task<IActionResult> SetCouponActive(int id, CouponActiveRequest req)
+    {
+        var coupon = await _db.Coupons.FirstOrDefaultAsync(c => c.Id == id);
+        if (coupon is null) return NotFound();
+
+        coupon.IsActive = req.IsActive;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
     [HttpPost("warehouses/{id:int}/approve")]
     public Task<IActionResult> Approve(int id) => Decide(id, approve: true);
 
@@ -499,4 +591,40 @@ public class AdminController : ControllerBase
         WarehouseDocumentType.BusinessRegistration => "Business registration",
         _ => "Other compliance"
     };
+
+    private static void ApplyCouponRequest(Coupon coupon, AdminCouponRequest req, string normalizedCode)
+    {
+        coupon.Code = normalizedCode;
+        coupon.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
+        coupon.DiscountType = req.DiscountType;
+        coupon.Value = req.Value;
+        coupon.MinBookingAmount = req.MinBookingAmount;
+        coupon.MaxUses = req.MaxUses;
+        coupon.MaxUsesPerUser = req.MaxUsesPerUser;
+        coupon.ValidFrom = req.ValidFrom;
+        coupon.ValidUntil = req.ValidUntil;
+        coupon.IsActive = req.IsActive;
+    }
+
+    private static AdminCouponDto ToCouponDto(Coupon coupon) => new()
+    {
+        Id = coupon.Id,
+        Code = coupon.Code,
+        Description = coupon.Description,
+        DiscountType = coupon.DiscountType,
+        Value = coupon.Value,
+        MinBookingAmount = coupon.MinBookingAmount,
+        MaxUses = coupon.MaxUses,
+        MaxUsesPerUser = coupon.MaxUsesPerUser,
+        ValidFrom = coupon.ValidFrom,
+        ValidUntil = coupon.ValidUntil,
+        IsActive = coupon.IsActive,
+        CreatedAt = coupon.CreatedAt
+    };
+
+    private static string? NormalizeCouponCode(string? code)
+    {
+        var trimmed = code?.Trim();
+        return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed.ToUpperInvariant();
+    }
 }

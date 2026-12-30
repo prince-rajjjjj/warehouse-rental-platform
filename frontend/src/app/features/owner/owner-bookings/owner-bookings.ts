@@ -115,7 +115,7 @@ type Filter = 'All' | 'Confirmed' | 'Completed' | 'PendingPayment' | 'Closed';
                     <p class="muted">{{ b.warehouseCity }} · Booked {{ b.createdAt | date: 'dd MMM yyyy' }}</p>
                   </div>
                   <div class="amount">
-                    <strong>{{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+                    <strong>{{ payout(b) | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
                     <span>{{ b.days }} day{{ b.days === 1 ? '' : 's' }}</span>
                   </div>
                 </div>
@@ -529,7 +529,7 @@ export class OwnerBookings {
     this.items().filter((b) => b.status === 'Confirmed' || b.status === 'Completed'),
   );
   confirmedCount = computed(() => this.confirmed().length);
-  confirmedTotal = computed(() => this.confirmed().reduce((sum, b) => sum + b.totalAmount, 0));
+  confirmedTotal = computed(() => this.confirmed().reduce((sum, b) => sum + this.payout(b), 0));
   awaitingCount = computed(() => this.items().filter((b) => b.status === 'PendingPayment').length);
   inProgressCount = computed(() => this.confirmed().filter((b) => this.phase(b) === 'In progress').length);
 
@@ -553,6 +553,10 @@ export class OwnerBookings {
 
   stars(rating: number): string {
     return '★'.repeat(rating) + '☆'.repeat(Math.max(0, 5 - rating));
+  }
+
+  payout(b: Booking): number {
+    return b.ownerPayoutAmount || b.totalAmount;
   }
 
   replyDraft(b: Booking): string {

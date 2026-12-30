@@ -104,17 +104,44 @@ namespace Warehouse.Api.Migrations
                     b.Property<int?>("ChatFrozenById")
                         .HasColumnType("integer");
 
+                    b.Property<string>("CouponCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("CouponId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<DateTime?>("HoldExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsChatFrozen")
                         .HasColumnType("boolean");
+
+                    b.Property<decimal>("OwnerPayoutAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("PlatformFeeAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("PlatformNetAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<int>("RenterId")
                         .HasColumnType("integer");
@@ -138,11 +165,71 @@ namespace Warehouse.Api.Migrations
 
                     b.HasIndex("ChatFrozenById");
 
+                    b.HasIndex("CouponId");
+
                     b.HasIndex("RenterId");
 
                     b.HasIndex("WarehouseListingId", "StartDate", "EndDate");
 
                     b.ToTable("Bookings");
+                });
+
+            modelBuilder.Entity("Warehouse.Api.Models.Coupon", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<string>("DiscountType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxUsesPerUser")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("MinBookingAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTime?>("ValidFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ValidUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "ValidUntil");
+
+                    b.ToTable("Coupons");
                 });
 
             modelBuilder.Entity("Warehouse.Api.Models.BookingMessage", b =>
@@ -615,6 +702,11 @@ namespace Warehouse.Api.Migrations
                         .HasForeignKey("ChatFrozenById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Warehouse.Api.Models.Coupon", "Coupon")
+                        .WithMany("Bookings")
+                        .HasForeignKey("CouponId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Warehouse.Api.Models.User", "Renter")
                         .WithMany("Bookings")
                         .HasForeignKey("RenterId")
@@ -628,6 +720,8 @@ namespace Warehouse.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("ChatFrozenBy");
+
+                    b.Navigation("Coupon");
 
                     b.Navigation("Renter");
 
@@ -782,6 +876,11 @@ namespace Warehouse.Api.Migrations
                     b.Navigation("Payments");
 
                     b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("Warehouse.Api.Models.Coupon", b =>
+                {
+                    b.Navigation("Bookings");
                 });
 
             modelBuilder.Entity("Warehouse.Api.Models.User", b =>

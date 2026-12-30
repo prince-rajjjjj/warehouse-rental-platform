@@ -1,4 +1,5 @@
-﻿using Warehouse.Api.Models;
+using System.ComponentModel.DataAnnotations;
+using Warehouse.Api.Models;
 
 namespace Warehouse.Api.Dtos;
 
@@ -28,7 +29,7 @@ public class BlockRequest
 
 public class FeatureWarehouseRequest
 {
-    [System.ComponentModel.DataAnnotations.Range(1, 365)]
+    [Range(1, 365)]
     public int Days { get; set; } = 30;
 }
 
@@ -43,4 +44,55 @@ public class AdminStatsDto
     public int TotalBookings { get; set; }
     public int ConfirmedBookings { get; set; }
     public decimal ConfirmedAmount { get; set; }
+}
+
+public class AdminCouponDto
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public CouponDiscountType DiscountType { get; set; }
+    public decimal Value { get; set; }
+    public decimal? MinBookingAmount { get; set; }
+    public int? MaxUses { get; set; }
+    public int? MaxUsesPerUser { get; set; }
+    public DateTime? ValidFrom { get; set; }
+    public DateTime? ValidUntil { get; set; }
+    public bool IsActive { get; set; }
+    public int UsedCount { get; set; }
+    public decimal DiscountGiven { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class AdminCouponRequest
+{
+    [Required]
+    [MaxLength(40)]
+    public string Code { get; set; } = string.Empty;
+
+    [MaxLength(240)]
+    public string? Description { get; set; }
+
+    public CouponDiscountType DiscountType { get; set; } = CouponDiscountType.Percentage;
+
+    [Range(0.01, 10000000)]
+    public decimal Value { get; set; }
+
+    [Range(0, 10000000)]
+    public decimal? MinBookingAmount { get; set; }
+
+    [Range(1, 1000000)]
+    public int? MaxUses { get; set; }
+
+    [Range(1, 1000000)]
+    public int? MaxUsesPerUser { get; set; }
+
+    public DateTime? ValidFrom { get; set; }
+    public DateTime? ValidUntil { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class CouponActiveRequest
+{
+    public bool IsActive { get; set; }
 }

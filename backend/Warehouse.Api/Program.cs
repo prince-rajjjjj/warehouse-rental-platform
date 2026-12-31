@@ -102,10 +102,17 @@ builder.Services.AddSignalR();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Angular", policy =>
-        policy.WithOrigins("http://localhost:4200")
+    {
+        var allowedOrigins = new[] { "http://localhost:4200", builder.Configuration["App:FrontendUrl"] }
+            .Where(origin => !string.IsNullOrWhiteSpace(origin))
+            .Select(origin => origin!.TrimEnd('/'))
+            .ToArray();
+
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
-              .AllowCredentials());
+              .AllowCredentials();
+    });
 });
 
 var app = builder.Build();

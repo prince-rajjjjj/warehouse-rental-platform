@@ -13,7 +13,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 
 - Search approved warehouses by city, warehouse type, size, price, availability date, amenities and optional latitude/longitude radius, with URL query filters, sorting and paging.
 - Switch between list view and an OpenStreetMap tile-based map view with warehouse pins.
-- View warehouse details, approved photos, amenities, verified document badges, availability calendar, owner display name, ratings, reviews and owner replies.
+- View warehouse details, exact address/locality details, approved photos, amenities, verified document badges, availability calendar, owner display name, ratings, reviews and owner replies.
 - Save warehouses to a renter wishlist and return to them from the Saved page.
 - Reserve a date range. Dates are held for 15 minutes while payment is pending.
 - Apply admin-created platform-funded coupon codes before reserving. Discounts reduce renter payment while owner payout stays protected.
@@ -25,7 +25,8 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 
 ### Owners
 
-- Create, edit and delete warehouse listings.
+- Create, edit and delete warehouse listings with structured location details: PIN code, city, state, locality, landmark, exact address and optional map coordinates.
+- Auto-fill city/state/locality from Indian PIN code lookup, or use the browser's current location to fill coordinates and suggest the nearest address.
 - Upload up to 8 photos per warehouse, reorder photos, and choose a cover photo.
 - Photo uploads accept JPG, PNG and WebP files up to 5 MB each.
 - Upload warehouse documents such as ownership proof, fire safety certificate, insurance and business registration/compliance files.
@@ -57,7 +58,7 @@ GodownHub is a full-stack warehouse rental marketplace. Warehouse owners can lis
 | Frontend | Angular 21, standalone components, signals, lazy-loaded routes |
 | UI | Angular Material, custom responsive layouts and utility components |
 | Realtime | ASP.NET Core SignalR with `@microsoft/signalr` |
-| Maps | OpenStreetMap raster tiles rendered in the Angular search view |
+| Maps | OpenStreetMap raster tiles in search, plus browser geolocation and OpenStreetMap Nominatim reverse geocoding for owner address entry |
 | Payments | Razorpay order creation and server-side signature verification |
 | Storage | Local filesystem uploads under API `wwwroot/uploads` for demo images/documents |
 | API docs | OpenAPI with Scalar in development |
@@ -172,6 +173,9 @@ sequenceDiagram
 
 - New listings start as `Pending`.
 - Public search only returns `Approved` listings.
+- Listings store structured address data so renters can see a clearer warehouse location and map marker: exact address, locality, city, state, PIN code, landmark and optional latitude/longitude.
+- Owners can enter a PIN code to auto-fill city, state and locality options, then choose a more precise area and exact warehouse address.
+- Owners can use their current browser location while standing at the warehouse to fill latitude/longitude and suggest an address. The suggested address should still be reviewed before saving.
 - Uploaded photos start as `Draft`.
 - Saving a listing submits draft photos as `Pending`.
 - Only `Approved` photos appear publicly.
@@ -303,6 +307,8 @@ npm start
 
 Open `http://localhost:4200`.
 
+Location auto-fill uses browser geolocation, which works on `localhost` during development and on HTTPS in production. PIN code lookup and reverse geocoding call public external services from the browser, so production deployments should review the providers' usage policies before high-traffic use.
+
 ### 4. Create an Admin Account
 
 Admin accounts cannot be created through registration. Register as a normal user first, then promote that account in PostgreSQL:
@@ -361,7 +367,7 @@ Backend tests cover booking rules, booking creation, payment webhook handling, i
 | Booking chat | `GET /bookings/{bookingId}/messages`, `POST /bookings/{bookingId}/messages`, `POST /bookings/{bookingId}/messages/read`, `POST /bookings/{bookingId}/messages/{messageId}/report`, SignalR hub `/hubs/booking-chat` |
 | Payments | `POST /payments/create-order`, `POST /payments/verify`, `POST /payments/webhook` |
 | Owner warehouses | `GET /owner/warehouses`, `POST /owner/warehouses`, `GET /owner/warehouses/{id}`, `PUT /owner/warehouses/{id}`, `DELETE /owner/warehouses/{id}` |
-| Owner images | `POST /owner/warehouses/{warehouseId}/images`, `PUT /owner/warehouses/{warehouseId}/images/order`, `PUT /owner/warehouses/{warehouseId}/images/{imageId}/cover`, `DELETE /owner/warehouses/{warehouseId}/images/{imageId}` |
+| Owner images | `POST /owner/warehouses/{warehouseId}/images`, `PUT /owner/warehouses/{warehouseId}/images/reorder`, `PUT /owner/warehouses/{warehouseId}/images/cover`, `DELETE /owner/warehouses/{warehouseId}/images/{imageId}` |
 | Owner documents | `POST /owner/warehouses/{warehouseId}/documents`, `DELETE /owner/warehouses/{warehouseId}/documents/{documentId}` |
 | Owner availability | `GET /owner/warehouses/{warehouseId}/blocked-dates`, `POST /owner/warehouses/{warehouseId}/blocked-dates`, `DELETE /owner/warehouses/{warehouseId}/blocked-dates/{id}` |
 | Owner bookings | `GET /owner/bookings`, `PUT /bookings/{id}/review/reply` |
@@ -379,7 +385,7 @@ Backend tests cover booking rules, booking creation, payment webhook handling, i
 - Login endpoints do not have rate limiting.
 - Reviews can receive owner replies, but review editing/deletion and review moderation are not yet implemented.
 - Admin user data is loaded as one list and filtered in the frontend. Add backend paging for larger datasets.
-- Map search uses public OpenStreetMap tiles directly from the browser; production deployments should review tile provider usage policy and consider a paid tile service if traffic grows.
+- Map search uses public OpenStreetMap tiles directly from the browser, and owner location auto-fill uses public geocoding services. Production deployments should review provider usage policies and consider a paid map/geocoding service if traffic grows.
 - Payments are test-mode only. Live payments need Razorpay account activation, live keys and production webhook handling.
 
 ## Author

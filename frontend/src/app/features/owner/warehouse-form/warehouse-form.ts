@@ -6,7 +6,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { OwnerWarehouseService } from '@features/owner/owner-warehouse.service';
+import {
+  OwnerWarehouseService,
+  PostalPostOffice,
+  ReverseGeocodeResponse,
+} from '@features/owner/owner-warehouse.service';
 import {
   WarehouseRequest,
   WarehouseType,
@@ -50,42 +54,77 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
               <mat-error>Description must be at least 20 characters</mat-error>
             </mat-form-field>
 
+            <h3 class="section-title">Location</h3>
+
             <div class="row">
+              <mat-form-field appearance="outline">
+                <mat-label>PIN code</mat-label>
+                <input
+                  matInput
+                  inputmode="numeric"
+                  maxlength="6"
+                  formControlName="postalCode"
+                  (blur)="lookupPinCode()"
+                />
+                <mat-error>Enter a valid 6 digit PIN code</mat-error>
+              </mat-form-field>
+
               <mat-form-field appearance="outline">
                 <mat-label>City</mat-label>
                 <input matInput formControlName="city" />
                 <mat-error>City is required</mat-error>
               </mat-form-field>
+            </div>
+
+            <div class="row">
+              <mat-form-field appearance="outline">
+                <mat-label>State</mat-label>
+                <input matInput formControlName="state" />
+              </mat-form-field>
+
+              <button
+                type="button"
+                mat-stroked-button
+                class="location-button"
+                [disabled]="locating()"
+                (click)="useCurrentLocation()"
+              >
+                {{ locating() ? 'Finding location...' : 'Use current location' }}
+              </button>
+            </div>
+
+            @if (pinLookupMessage()) {
+              <p class="hint lookup-message">{{ pinLookupMessage() }}</p>
+            }
+            @if (locationMessage()) {
+              <p class="hint lookup-message">{{ locationMessage() }}</p>
+            }
+
+            <div class="row">
+              <mat-form-field appearance="outline">
+                <mat-label>Area / locality</mat-label>
+                @if (postOfficeOptions().length > 0) {
+                  <mat-select formControlName="locality" (selectionChange)="applyLocality($event.value)">
+                    @for (office of postOfficeOptions(); track office.Name) {
+                      <mat-option [value]="office.Name">{{ office.Name }}</mat-option>
+                    }
+                  </mat-select>
+                } @else {
+                  <input matInput formControlName="locality" placeholder="Village, industrial area, locality" />
+                }
+              </mat-form-field>
 
               <mat-form-field appearance="outline">
-                <mat-label>Type</mat-label>
-                <mat-select formControlName="type">
-                  @for (t of types; track t) {
-                    <mat-option [value]="t">{{ t }}</mat-option>
-                  }
-                </mat-select>
+                <mat-label>Nearby landmark</mat-label>
+                <input matInput formControlName="landmark" placeholder="Near highway, depot, market" />
               </mat-form-field>
             </div>
 
             <mat-form-field appearance="outline">
-              <mat-label>Address</mat-label>
-              <input matInput formControlName="address" />
-              <mat-error>Address is required</mat-error>
+              <mat-label>Exact warehouse address</mat-label>
+              <input matInput formControlName="address" placeholder="Plot number, road, gate, building name" />
+              <mat-error>Exact address is required</mat-error>
             </mat-form-field>
-
-            <div class="row">
-              <mat-form-field appearance="outline">
-                <mat-label>Size (sq ft)</mat-label>
-                <input matInput type="number" formControlName="sizeSqFt" />
-                <mat-error>Enter a size of at least 1</mat-error>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline">
-                <mat-label>Price per month (INR)</mat-label>
-                <input matInput type="number" formControlName="pricePerMonth" />
-                <mat-error>Enter a price of at least 1</mat-error>
-              </mat-form-field>
-            </div>
 
             <div class="row">
               <mat-form-field appearance="outline">
@@ -98,6 +137,33 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
                 <mat-label>Longitude (optional)</mat-label>
                 <input matInput type="number" formControlName="longitude" />
                 <mat-error>Between -180 and 180</mat-error>
+              </mat-form-field>
+            </div>
+
+            <h3 class="section-title">Warehouse details</h3>
+
+            <div class="row">
+              <mat-form-field appearance="outline">
+                <mat-label>Type</mat-label>
+                <mat-select formControlName="type">
+                  @for (t of types; track t) {
+                    <mat-option [value]="t">{{ t }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Size (sq ft)</mat-label>
+                <input matInput type="number" formControlName="sizeSqFt" />
+                <mat-error>Enter a size of at least 1</mat-error>
+              </mat-form-field>
+            </div>
+
+            <div class="row single-left">
+              <mat-form-field appearance="outline">
+                <mat-label>Price per month (INR)</mat-label>
+                <input matInput type="number" formControlName="pricePerMonth" />
+                <mat-error>Enter a price of at least 1</mat-error>
               </mat-form-field>
             </div>
 
@@ -287,6 +353,22 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
       grid-template-columns: 1fr 1fr;
       gap: 16px;
     }
+    .single-left {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .section-title {
+      margin: 12px 0 8px;
+      color: var(--gh-text);
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .location-button {
+      align-self: start;
+      min-height: 56px;
+      border-color: var(--gh-border);
+      color: var(--gh-accent);
+      font-weight: 800;
+    }
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -422,6 +504,8 @@ import { ImageUrlPipe } from '@shared/pipes/image-url.pipe';
       align-items: start;
     }
     @media (max-width: 720px) {
+      .row,
+      .single-left,
       .document-row,
       .document-upload {
         grid-template-columns: 1fr;
@@ -454,11 +538,19 @@ export class WarehouseForm implements OnInit {
   imageError = signal<string | null>(null);
   documentSaving = signal(false);
   documentError = signal<string | null>(null);
+  pinLookupMessage = signal<string | null>(null);
+  postOfficeOptions = signal<PostalPostOffice[]>([]);
+  locating = signal(false);
+  locationMessage = signal<string | null>(null);
 
   form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(200)]],
     description: ['', [Validators.required, Validators.minLength(20), Validators.maxLength(4000)]],
+    postalCode: ['', [Validators.pattern(/^\d{6}$/)]],
     city: ['', [Validators.required, Validators.maxLength(100)]],
+    state: ['', [Validators.maxLength(100)]],
+    locality: ['', [Validators.maxLength(160)]],
+    landmark: ['', [Validators.maxLength(200)]],
     address: ['', [Validators.required, Validators.maxLength(500)]],
     latitude: [null as number | null, [Validators.min(-90), Validators.max(90)]],
     longitude: [null as number | null, [Validators.min(-180), Validators.max(180)]],
@@ -486,7 +578,11 @@ export class WarehouseForm implements OnInit {
         this.form.patchValue({
           title: w.title,
           description: w.description,
+          postalCode: w.postalCode ?? '',
           city: w.city,
+          state: w.state ?? '',
+          locality: w.locality ?? '',
+          landmark: w.landmark ?? '',
           address: w.address,
           latitude: w.latitude,
           longitude: w.longitude,
@@ -519,6 +615,10 @@ export class WarehouseForm implements OnInit {
       title: v.title.trim(),
       description: v.description.trim(),
       city: v.city.trim(),
+      state: v.state.trim() || null,
+      postalCode: v.postalCode.trim() || null,
+      locality: v.locality.trim() || null,
+      landmark: v.landmark.trim() || null,
       address: v.address.trim(),
       latitude: v.latitude,
       longitude: v.longitude,
@@ -538,6 +638,128 @@ export class WarehouseForm implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  lookupPinCode(): void {
+    const pinCode = this.form.controls.postalCode.value.trim();
+    this.pinLookupMessage.set(null);
+    this.postOfficeOptions.set([]);
+
+    if (!pinCode) return;
+    if (!/^\d{6}$/.test(pinCode)) {
+      this.pinLookupMessage.set('Enter a 6 digit PIN code to auto-fill city and state.');
+      return;
+    }
+
+    this.pinLookupMessage.set('Checking PIN code...');
+    this.service.lookupPinCode(pinCode).subscribe({
+      next: (res) => {
+        const first = res[0];
+        const offices = first?.Status === 'Success' && first.PostOffice ? first.PostOffice : [];
+        if (offices.length === 0) {
+          this.pinLookupMessage.set('No city/state found for this PIN code. You can fill it manually.');
+          return;
+        }
+
+        const preferred = offices.find((office) => office.Name === this.form.controls.locality.value) ?? offices[0];
+        this.postOfficeOptions.set(offices);
+        this.form.patchValue({
+          city: preferred.District,
+          state: preferred.State,
+          locality: this.form.controls.locality.value || preferred.Name,
+        });
+        this.pinLookupMessage.set(`${offices.length} area option${offices.length === 1 ? '' : 's'} found for this PIN code.`);
+      },
+      error: () => {
+        this.pinLookupMessage.set('PIN lookup is not available right now. You can fill city and state manually.');
+      },
+    });
+  }
+
+  applyLocality(name: string): void {
+    const office = this.postOfficeOptions().find((item) => item.Name === name);
+    if (!office) return;
+    this.form.patchValue({
+      city: office.District,
+      state: office.State,
+    });
+  }
+
+  useCurrentLocation(): void {
+    this.locationMessage.set(null);
+
+    if (!navigator.geolocation) {
+      this.locationMessage.set('Location is not supported in this browser. Fill the address manually.');
+      return;
+    }
+
+    this.locating.set(true);
+    this.locationMessage.set('Getting your current location...');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const latitude = Number(position.coords.latitude.toFixed(6));
+        const longitude = Number(position.coords.longitude.toFixed(6));
+        this.form.patchValue({ latitude, longitude });
+        this.locationMessage.set('Location captured. Finding the nearest address...');
+
+        this.service.reverseGeocode(latitude, longitude).subscribe({
+          next: (result) => {
+            this.applyReverseAddress(result);
+            this.locating.set(false);
+            this.locationMessage.set('Address filled from current location. Please verify it before saving.');
+          },
+          error: () => {
+            this.locating.set(false);
+            this.locationMessage.set('Location captured, but address lookup failed. Fill the address manually.');
+          },
+        });
+      },
+      (error) => {
+        this.locating.set(false);
+        this.locationMessage.set(this.locationErrorMessage(error));
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }
+
+  private applyReverseAddress(result: ReverseGeocodeResponse): void {
+    const address = result.address ?? {};
+    const current = this.form.getRawValue();
+    const city = address.city ?? address.town ?? address.village ?? address.district ?? current.city;
+    const locality =
+      address.neighbourhood ??
+      address.suburb ??
+      address.village ??
+      address.town ??
+      address.county ??
+      current.locality;
+    const postalCode = address.postcode?.match(/\d{6}/)?.[0] ?? current.postalCode;
+    const roadLine = [address.house_number, address.road].filter(Boolean).join(' ');
+    const exactAddress =
+      [roadLine, address.neighbourhood, address.suburb].filter(Boolean).join(', ') ||
+      result.display_name ||
+      current.address;
+
+    this.form.patchValue({
+      postalCode,
+      city,
+      state: address.state ?? current.state,
+      locality,
+      address: exactAddress,
+    });
+  }
+
+  private locationErrorMessage(error: GeolocationPositionError): string {
+    switch (error.code) {
+      case error.PERMISSION_DENIED:
+        return 'Location permission was denied. Allow location access or fill the address manually.';
+      case error.POSITION_UNAVAILABLE:
+        return 'Current location is unavailable. Fill the address manually.';
+      case error.TIMEOUT:
+        return 'Location request timed out. Try again or fill the address manually.';
+      default:
+        return 'Could not get current location. Fill the address manually.';
+    }
   }
 
   async onFilesSelected(event: Event): Promise<void> {

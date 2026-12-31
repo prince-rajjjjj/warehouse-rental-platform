@@ -35,6 +35,10 @@ public class AppDbContext : DbContext
         {
             e.Property(w => w.Title).HasMaxLength(200);
             e.Property(w => w.City).HasMaxLength(100);
+            e.Property(w => w.State).HasMaxLength(100);
+            e.Property(w => w.PostalCode).HasMaxLength(6);
+            e.Property(w => w.Locality).HasMaxLength(160);
+            e.Property(w => w.Landmark).HasMaxLength(200);
             e.Property(w => w.PricePerMonth).HasPrecision(12, 2);
             e.Property(w => w.Type).HasConversion<string>().HasMaxLength(20);
             e.Property(w => w.Status).HasConversion<string>().HasMaxLength(20);

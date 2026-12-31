@@ -52,7 +52,7 @@ interface AvailabilityMonth {
             <span class="featured-badge">Featured</span>
           }
         </div>
-        <p class="muted">{{ w.address }}, {{ w.city }}</p>
+        <p class="muted address-line">{{ displayAddress(w) }}</p>
         @if (auth.hasRole('Renter')) {
           <button mat-stroked-button type="button" (click)="toggleSaved()">
             {{ w.isSaved ? 'Saved warehouse' : 'Save warehouse' }}
@@ -663,6 +663,20 @@ export class WarehouseDetails {
       default:
         return 'Compliance';
     }
+  }
+
+  displayAddress(w: PublicWarehouse): string {
+    return [
+      w.address,
+      w.locality,
+      w.landmark ? `Near ${w.landmark}` : null,
+      w.city,
+      w.state,
+      w.postalCode,
+    ]
+      .filter((part): part is string => !!part?.trim())
+      .filter((part, index, parts) => parts.indexOf(part) === index)
+      .join(', ');
   }
 
   constructor() {

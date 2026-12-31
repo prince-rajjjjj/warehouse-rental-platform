@@ -56,6 +56,10 @@ export interface WarehouseRequest {
   title: string;
   description: string;
   city: string;
+  state: string | null;
+  postalCode: string | null;
+  locality: string | null;
+  landmark: string | null;
   address: string;
   latitude: number | null;
   longitude: number | null;
@@ -81,6 +85,10 @@ export interface PublicWarehouse {
   title: string;
   description: string;
   city: string;
+  state: string | null;
+  postalCode: string | null;
+  locality: string | null;
+  landmark: string | null;
   address: string;
   latitude: number | null;
   longitude: number | null;

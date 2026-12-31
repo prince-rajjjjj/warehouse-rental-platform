@@ -76,12 +76,8 @@ import { extractError } from '@core/http/http-error';
               } @else {
                 <div class="cover placeholder">No photo</div>
               }
-              <mat-card-header>
-                <mat-card-title>{{ w.title }}</mat-card-title>
-                <mat-card-subtitle>{{ w.address }}, {{ w.city }}</mat-card-subtitle>
-              </mat-card-header>
               <mat-card-content>
-                <div class="topline">
+                <div class="badge-row">
                   <span
                     class="badge"
                     [class.pending]="w.status === 'Pending'"
@@ -94,25 +90,33 @@ import { extractError } from '@core/http/http-error';
                     <span class="badge featured">Featured</span>
                   }
                 </div>
-                <dl>
+
+                <h2 class="listing-title">{{ w.title }}</h2>
+                <p class="address">{{ displayAddress(w) }}</p>
+
+                <div class="quick-facts">
                   <div>
-                    <dt>Size</dt>
-                    <dd>{{ w.sizeSqFt | number }} sq ft</dd>
+                    <span>Rent</span>
+                    <strong>{{ w.pricePerMonth | currency: 'INR' : 'symbol' : '1.0-0' }}/mo</strong>
                   </div>
                   <div>
-                    <dt>Rent</dt>
-                    <dd>{{ w.pricePerMonth | currency: 'INR' : 'symbol' : '1.0-0' }} / month</dd>
+                    <span>Size</span>
+                    <strong>{{ w.sizeSqFt | number }} sq ft</strong>
+                  </div>
+                </div>
+
+                <div class="card-meta">
+                  <div>
+                    <span>Photos</span>
+                    <strong>{{ w.imageUrls.length }} public · {{ w.images.length }} total</strong>
                   </div>
                   <div>
-                    <dt>Photos</dt>
-                    <dd>{{ w.imageUrls.length }} public · {{ w.images.length }} total</dd>
+                    <span>Created</span>
+                    <strong>{{ w.createdAt | date: 'dd MMM yyyy' }}</strong>
                   </div>
-                  <div>
-                    <dt>Created</dt>
-                    <dd>{{ w.createdAt | date: 'dd MMM yyyy' }}</dd>
-                  </div>
-                </dl>
-                <p class="amenities">{{ w.amenities || 'No amenities listed yet.' }}</p>
+                </div>
+
+                <p class="amenities">{{ amenitiesPreview(w) }}</p>
                 @if (photoCount(w, 'Draft') > 0) {
                   <p class="note">
                     {{ photoCount(w, 'Draft') }} photo(s) not submitted yet. Open Edit and click
@@ -194,7 +198,7 @@ import { extractError } from '@core/http/http-error';
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 16px;
       align-items: stretch;
     }
@@ -208,7 +212,7 @@ import { extractError } from '@core/http/http-error';
     .cover {
       display: block;
       width: calc(100% + 16px);
-      height: 170px;
+      height: 150px;
       margin: -8px -8px 8px;
       object-fit: cover;
       background: var(--gh-border-soft);
@@ -219,71 +223,106 @@ import { extractError } from '@core/http/http-error';
       color: var(--gh-text-muted);
       font-weight: 700;
     }
-    .card mat-card-header {
-      min-height: 118px;
-      padding: 8px 16px 0;
-    }
-    .card mat-card-title {
-      display: -webkit-box;
-      min-height: 2.42em;
-      overflow: hidden;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      line-height: 1.21;
-    }
-    .card mat-card-subtitle {
-      display: -webkit-box;
-      min-height: 2.8em;
-      overflow: hidden;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      line-height: 1.4;
-    }
     .card mat-card-content {
       display: flex;
       flex: 1;
       flex-direction: column;
+      padding: 10px 16px 6px;
     }
-    .topline {
+    .listing-title {
+      display: -webkit-box;
+      margin: 10px 0 6px;
+      overflow: hidden;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      color: var(--gh-text);
+      font-size: 23px;
+      font-weight: 800;
+      line-height: 1.16;
+    }
+    .address {
+      display: -webkit-box;
+      min-height: 2.7em;
+      margin: 0 0 14px;
+      overflow: hidden;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      color: var(--gh-text-muted);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .badge-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin: 4px 0 14px;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 26px;
       color: var(--gh-text-muted);
     }
-    dl {
+    .quick-facts {
       display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin: 0;
+      margin: 0 0 10px;
     }
-    dl div {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--gh-border-soft);
+    .quick-facts div {
+      min-width: 0;
+      border: 1px solid var(--gh-border-soft);
+      border-radius: 8px;
+      padding: 10px;
+      background: color-mix(in srgb, var(--gh-surface) 88%, black);
     }
-    dt {
+    .quick-facts span,
+    .card-meta span {
+      display: block;
       color: var(--gh-text-muted);
-    }
-    dd {
-      margin: 0;
+      font-size: 12px;
       font-weight: 700;
-      text-align: right;
+    }
+    .quick-facts strong {
+      display: block;
+      margin-top: 4px;
+      overflow: hidden;
+      color: var(--gh-text);
+      font-size: 17px;
+      line-height: 1.2;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--gh-border-soft);
+      border-top: 1px solid var(--gh-border-soft);
+    }
+    .card-meta strong {
+      display: block;
+      margin-top: 3px;
+      overflow: hidden;
+      color: var(--gh-text);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .amenities {
       display: -webkit-box;
-      min-height: 4.5em;
-      margin: 20px 0 0;
+      min-height: 2.7em;
+      margin: 12px 0 0;
       overflow: hidden;
-      -webkit-line-clamp: 3;
+      -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
-      line-height: 1.5;
+      font-size: 14px;
+      line-height: 1.35;
     }
     .card mat-card-actions {
       margin-top: auto;
-      padding: 8px 16px 12px;
+      padding: 8px 12px 10px;
+      gap: 2px;
     }
     .amenities,
     .note,
@@ -291,7 +330,9 @@ import { extractError } from '@core/http/http-error';
       color: var(--gh-text-muted);
     }
     .note {
-      margin-bottom: 0;
+      margin: 8px 0 0;
+      font-size: 12px;
+      line-height: 1.35;
     }
     .error {
       color: var(--gh-error);
@@ -341,12 +382,9 @@ import { extractError } from '@core/http/http-error';
       .stats {
         grid-template-columns: 1fr;
       }
-      dl div {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-      dd {
-        text-align: left;
+      .quick-facts,
+      .card-meta {
+        grid-template-columns: 1fr;
       }
     }
   `,
@@ -385,6 +423,22 @@ export class OwnerDashboard {
 
   photoCount(w: OwnerWarehouse, status: string): number {
     return w.images.filter((i) => i.status === status).length;
+  }
+
+  displayAddress(w: OwnerWarehouse): string {
+    return [w.address, w.locality, w.city, w.state, w.postalCode]
+      .filter((part): part is string => !!part?.trim())
+      .filter((part, index, parts) => parts.indexOf(part) === index)
+      .join(', ');
+  }
+
+  amenitiesPreview(w: OwnerWarehouse): string {
+    return w.amenities
+      ?.split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, 4)
+      .join(' · ') || 'No amenities listed yet.';
   }
 
   primaryImage(w: OwnerWarehouse): string | null {

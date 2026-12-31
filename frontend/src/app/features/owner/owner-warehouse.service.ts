@@ -15,6 +15,18 @@ export class OwnerWarehouseService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/owner/warehouses`;
 
+  lookupPinCode(pinCode: string) {
+    return this.http.get<PostalPinLookupResponse[]>(
+      `https://api.postalpincode.in/pincode/${encodeURIComponent(pinCode)}`,
+    );
+  }
+
+  reverseGeocode(latitude: number, longitude: number) {
+    return this.http.get<ReverseGeocodeResponse>(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=en&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}`,
+    );
+  }
+
   getMine() {
     return this.http.get<OwnerWarehouse[]>(this.baseUrl);
   }
@@ -89,4 +101,36 @@ export class OwnerWarehouseService {
   removeBlockedDate(id: number, blockId: number) {
     return this.http.delete<void>(`${this.baseUrl}/${id}/blocked-dates/${blockId}`);
   }
+}
+
+export interface PostalPinLookupResponse {
+  Status: 'Success' | 'Error' | string;
+  Message: string;
+  PostOffice: PostalPostOffice[] | null;
+}
+
+export interface PostalPostOffice {
+  Name: string;
+  District: string;
+  State: string;
+  Country: string;
+  Pincode: string;
+}
+
+export interface ReverseGeocodeResponse {
+  display_name?: string;
+  address?: {
+    house_number?: string;
+    road?: string;
+    neighbourhood?: string;
+    suburb?: string;
+    village?: string;
+    town?: string;
+    city?: string;
+    district?: string;
+    county?: string;
+    state?: string;
+    postcode?: string;
+    country?: string;
+  };
 }

@@ -16,6 +16,18 @@ public class WarehouseRequest
     [Required, StringLength(100)]
     public string City { get; set; } = string.Empty;
 
+    [StringLength(100)]
+    public string? State { get; set; }
+
+    [RegularExpression(@"^\d{6}$", ErrorMessage = "PIN code must be 6 digits.")]
+    public string? PostalCode { get; set; }
+
+    [StringLength(160)]
+    public string? Locality { get; set; }
+
+    [StringLength(200)]
+    public string? Landmark { get; set; }
+
     [Required, StringLength(500)]
     public string Address { get; set; } = string.Empty;
 
@@ -43,6 +55,10 @@ public class WarehouseDto
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
+    public string? State { get; set; }
+    public string? PostalCode { get; set; }
+    public string? Locality { get; set; }
+    public string? Landmark { get; set; }
     public string Address { get; set; } = string.Empty;
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }

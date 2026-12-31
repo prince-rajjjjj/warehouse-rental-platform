@@ -65,6 +65,10 @@ public class PublicWarehouseDto
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
+    public string? State { get; set; }
+    public string? PostalCode { get; set; }
+    public string? Locality { get; set; }
+    public string? Landmark { get; set; }
     public string Address { get; set; } = string.Empty;
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }

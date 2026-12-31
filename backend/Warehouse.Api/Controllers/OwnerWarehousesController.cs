@@ -76,6 +76,10 @@ public class OwnerWarehousesController : ControllerBase
             || w.Title != req.Title.Trim()
             || w.Description != req.Description.Trim()
             || w.City != req.City.Trim()
+            || Clean(w.State) != Clean(req.State)
+            || Clean(w.PostalCode) != Clean(req.PostalCode)
+            || Clean(w.Locality) != Clean(req.Locality)
+            || Clean(w.Landmark) != Clean(req.Landmark)
             || w.Address != req.Address.Trim()
             || w.Type != req.Type
             || w.SizeSqFt != req.SizeSqFt;
@@ -116,6 +120,10 @@ public class OwnerWarehousesController : ControllerBase
         w.Title = r.Title.Trim();
         w.Description = r.Description.Trim();
         w.City = r.City.Trim();
+        w.State = Clean(r.State);
+        w.PostalCode = Clean(r.PostalCode);
+        w.Locality = Clean(r.Locality);
+        w.Landmark = Clean(r.Landmark);
         w.Address = r.Address.Trim();
         w.Latitude = r.Latitude;
         w.Longitude = r.Longitude;
@@ -131,6 +139,10 @@ public class OwnerWarehousesController : ControllerBase
         Title = w.Title,
         Description = w.Description,
         City = w.City,
+        State = w.State,
+        PostalCode = w.PostalCode,
+        Locality = w.Locality,
+        Landmark = w.Landmark,
         Address = w.Address,
         Latitude = w.Latitude,
         Longitude = w.Longitude,
@@ -166,6 +178,9 @@ public class OwnerWarehousesController : ControllerBase
 
     private static bool IsActivelyFeatured(WarehouseListing w) =>
         w.IsFeatured && (w.FeaturedUntil == null || w.FeaturedUntil > DateTime.UtcNow);
+
+    private static string? Clean(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static WarehouseDocumentDto ToDocumentDto(WarehouseDocument d) => new()
     {

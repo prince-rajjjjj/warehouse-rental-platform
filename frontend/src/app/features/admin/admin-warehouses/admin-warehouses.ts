@@ -85,7 +85,7 @@ import { extractError } from '@core/http/http-error';
                 <div class="card-head">
                   <div>
                     <h2>{{ w.title }}</h2>
-                    <p class="muted">{{ w.address }}, {{ w.city }}</p>
+                    <p class="muted">{{ displayAddress(w) }}</p>
                   </div>
                   <span class="tag" [class.listing]="w.listingNeedsReview">
                     {{ w.listingNeedsReview ? 'New or changed listing' : reviewLabel(w) }}
@@ -536,6 +536,13 @@ export class AdminWarehouses {
     if (w.pendingImages.length > 0 && w.pendingDocuments.length > 0) return 'New photos and documents';
     if (w.pendingDocuments.length > 0) return 'New documents only';
     return 'New photos only';
+  }
+
+  displayAddress(w: AdminWarehouse): string {
+    return [w.address, w.locality, w.city, w.state, w.postalCode]
+      .filter((part): part is string => !!part?.trim())
+      .filter((part, index, parts) => parts.indexOf(part) === index)
+      .join(', ');
   }
 
   // Runs a decision, then reloads the list so the screen shows what the server says.

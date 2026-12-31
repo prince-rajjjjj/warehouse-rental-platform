@@ -216,7 +216,7 @@ const TILE_SIZE = 256;
                     }
                   </div>
                   <h2>{{ selected.title }}</h2>
-                  <p>{{ selected.address }}, {{ selected.city }}</p>
+                  <p>{{ displayAddress(selected) }}</p>
                   <strong>{{ selected.pricePerMonth | currency: 'INR' : 'symbol' : '1.0-0' }} / month</strong>
                   <a [routerLink]="['/warehouse', selected.id]">View details</a>
                 </article>
@@ -801,6 +801,13 @@ export class Search {
 
   hasCoordinates(w: PublicWarehouse): boolean {
     return w.latitude !== null && w.longitude !== null;
+  }
+
+  displayAddress(w: PublicWarehouse): string {
+    return [w.address, w.locality, w.city, w.state, w.postalCode]
+      .filter((part): part is string => !!part?.trim())
+      .filter((part, index, parts) => parts.indexOf(part) === index)
+      .join(', ');
   }
 
   selectMapWarehouse(w: PublicWarehouse): void {
